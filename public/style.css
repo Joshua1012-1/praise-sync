@@ -396,7 +396,7 @@ body{--foot:0px!important}
 .tile video,.tile .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tile .ph{display:grid;place-items:center;background:var(--violet);font-size:15px}
 .tile b{position:absolute;left:0;top:0;background:#000b;padding:0 8px;font-size:15px;line-height:1.5;border-radius:0 0 6px 0}.tile b:empty{display:none}.tile span{position:absolute;left:0;right:0;bottom:0;background:#000a;font-size:12px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;text-align:left}
 .tile[aria-pressed=true]{box-shadow:0 0 0 4px #e5122d}.tile[aria-pressed=true] b{background:#e5122d}
-.camera{position:fixed!important;inset:0;background:#000;color:#fff;overflow:hidden}.camera video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.camera video.mirror{transform:scaleX(-1)}
+.camera{position:fixed!important;inset:0 0 auto;height:var(--H,100dvh);background:#000;color:#fff;overflow:hidden}.camera video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.camera video.mirror{transform:scaleX(-1)}
 .camera.onair::after{content:'';position:absolute;inset:0;border:10px solid #e5122d;pointer-events:none}
 .tally{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));font-size:22px;font-weight:700;background:#000a;border-radius:6px;padding:4px 14px}.tally:empty{display:none}.onair .tally{background:#e5122d}
 .turn{position:absolute;left:50%;top:40%;transform:translateX(-50%);background:#fff;color:#111;border-radius:6px;padding:8px 18px;font-size:20px;font-weight:700;white-space:nowrap}.turn[hidden]{display:none}
@@ -416,3 +416,7 @@ body{--foot:0px!important}
 @media(max-width:699px) and (orientation:portrait){.camhead,.live .lname{display:none}.tile{width:84px}.live .jump{gap:4px!important}.live .chips button{min-height:36px}}
 
 .sharedlg ol{text-align:left;margin:0 0 10px;padding-left:22px;display:grid;gap:6px;font-size:15px}
+
+.camera.bare .cbar,.camera.bare .turn{display:none}.cbtn{flex-wrap:wrap}.cbtn [aria-pressed=true]{background:var(--rose)!important}
+.cbar .czoom{flex:1 1 220px}.cbar .czoom[hidden]{display:none}.cbar .czoom input{flex:1;width:auto;min-width:90px;background:transparent}.czoom output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:699px){.cbar{gap:8px}.cbar .czoom{flex:none}.cbtn button,.cbtn select{flex:1 1 30%;width:auto;min-width:0;padding-inline:8px}}

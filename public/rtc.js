@@ -39,7 +39,7 @@
       peers: d => { list = d.cams; changed(); },
       rtc: async ({ from, data }) => {
         if (!data?.offer) return; const pc = new RTCPeerConnection(ICE); let stream = null;
-        pc.addEventListener('track', e => { stream = e.streams[0] || new MediaStream([e.track]); try { e.receiver.jitterBufferTarget = low ? 0 : 80; /* 잃은 조각을 다시 받을 만큼만 기다린다 */ } catch {} });
+        pc.addEventListener('track', e => { stream = e.streams[0] || new MediaStream([e.track]); try { e.receiver.jitterBufferTarget = 0; e.receiver.playoutDelayHint = 0; /* 쌓아 두지 않고 받는 대로 보여 준다 */ } catch {} });
         watch(pc, () => { const old = got.get(from); if (old?.pc === pc) return; got.set(from, { pc, stream }); changed(); if (old) setTimeout(() => old.pc.close(), 1000); },
           () => { pc.close(); if (got.get(from)?.pc === pc) { got.delete(from); changed(); } });
         await pc.setRemoteDescription({ type: 'offer', sdp: data.offer }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc);
@@ -65,13 +65,13 @@
     const out = new Map(); let track = null, eyes = [], ln, no = +(sessionStorage.getItem('praise.camno.' + id) || 0);
     let air = false, stat = null;
     // 방송 중인 카메라에 와이파이를 몰아주고, 나머지는 줄인다. 해상도는 지키고 필요하면 프레임을 줄인다
-    const plan = low => { const h = track?.getSettings().height || 1080, w = track?.getSettings().width || 1920, side = Math.min(h, w); return low ? (air ? { scaleResolutionDownBy: Math.max(1, side / 720), maxBitrate: 3e6, maxFramerate: 30 } : { scaleResolutionDownBy: Math.max(1, side / 270), maxBitrate: 5e5, maxFramerate: 15 }) : { scaleResolutionDownBy: 1, maxBitrate: air ? 12e6 : 5e6, maxFramerate: 30 }; };
+    const plan = low => { const h = track?.getSettings().height || 1080, w = track?.getSettings().width || 1920, side = Math.min(h, w); return low ? (air ? { scaleResolutionDownBy: Math.max(1, side / 720), maxBitrate: 2e6, maxFramerate: 30 } : { scaleResolutionDownBy: Math.max(1, side / 270), maxBitrate: 5e5, maxFramerate: 15 }) : { scaleResolutionDownBy: 1, maxBitrate: air ? 12e6 : 3e6, maxFramerate: 30 }; };
     async function tune(o) { try { const p = o.tx.getParameters(); if (!p.encodings?.length) return; Object.assign(p.encodings[0], plan(o.low)); p.degradationPreference = 'maintain-resolution'; await o.tx.setParameters(p); } catch { try { const p = o.tx.getParameters(); Object.assign(p.encodings[0], plan(o.low)); await o.tx.setParameters(p); } catch {} } }
     const tuneAll = () => { for (const o of out.values()) if (o.pc.connectionState === 'connected') tune(o); };
     // 회중 화면으로 실제 나가는 화질을 잰다
     const meter = setInterval(async () => {
       const o = [...out.values()].filter(x => x.pc.connectionState === 'connected').sort((a, b) => a.low - b.low)[0]; if (!o) { if (stat) { stat = null; on.quality?.(null); } return; }
-      try { for (const s of (await o.pc.getStats()).values()) if (s.type === 'outbound-rtp') { const dt = (s.timestamp - (o.t || 0)) / 1000, mb = o.t ? (s.bytesSent - o.b) * 8 / dt / 1e6 : 0; o.t = s.timestamp; o.b = s.bytesSent; if (mb) on.quality?.(stat = { w: s.frameWidth, h: s.frameHeight, fps: Math.round(s.framesPerSecond || 0), mb, why: s.qualityLimitationReason || '', low: o.low }); } } catch {}
+      try { const all = [...(await o.pc.getStats()).values()], rtt = all.find(s => s.type === 'remote-inbound-rtp')?.roundTripTime ?? all.find(s => s.type === 'candidate-pair' && s.nominated)?.currentRoundTripTime; for (const s of all) if (s.type === 'outbound-rtp') { const dt = (s.timestamp - (o.t || 0)) / 1000, mb = o.t ? (s.bytesSent - o.b) * 8 / dt / 1e6 : 0; o.t = s.timestamp; o.b = s.bytesSent; if (mb) on.quality?.(stat = { w: s.frameWidth, h: s.frameHeight, fps: Math.round(s.framesPerSecond || 0), mb, rtt: rtt == null ? null : Math.round(rtt * 1000), why: s.qualityLimitationReason || '', low: o.low }); } } catch {}
     }, 2000);
     const tell = () => on.links([...out.values()].filter(o => o.pc.connectionState === 'connected').length, eyes.length);
     async function call(e) {

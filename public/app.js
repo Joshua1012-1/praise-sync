@@ -424,17 +424,32 @@ function board(code) {
 
 /* ---------- 카메라 (휴대폰을 배경 카메라로) ---------- */
 function camera(code) {
-  tint('#000000'); document.title = '카메라 ' + code; const key = location.hash.slice(1), pref = store.get('praise.camera') || {}; pref.id ||= RTC.rid(); const save = () => store.set('praise.camera', pref); save();
+  tint('#000000'); document.title = '예배 카메라'; document.querySelector('meta[name=apple-mobile-web-app-title]')?.setAttribute('content', '예배 카메라'); const key = location.hash.slice(1), pref = store.get('praise.camera') || {}; pref.id ||= RTC.rid(); const save = () => store.set('praise.camera', pref); save();
   let stream = null, send = null, on = false, me = null, q = null, links = 0, eyes = 0, up = false, bad = '';
   const video = h('video', { muted: true, playsInline: true, autoplay: true }), tally = h('div', { className: 'tally', role: 'status' }), msg = h('p', { className: 'cmsg' }), turn = h('div', { className: 'turn' }, '가로로 눕혀 주세요');
   const name = h('input', { value: pref.name || '', maxLength: 20, placeholder: '예: 왼쪽, 드럼', 'aria-label': '카메라 이름', onchange: () => { pref.name = name.value.trim(); save(); send?.rename(); } });
-  const lens = h('select', { 'aria-label': '렌즈', hidden: true, onchange: () => { pref.lens = lens.value; save(); start(); } });
+  const lens = h('select', { 'aria-label': '렌즈', hidden: true, onchange: () => { pref.lens = lens.value; pref.zoom = 0; save(); start(); } });
   const res = h('select', { 'aria-label': '화질', hidden: true, onchange: () => { pref.res = res.value; save(); start(); } }, h('option', { value: '1080', selected: pref.res !== '720' }, '1080p'), h('option', { value: '720', selected: pref.res === '720' }, '720p'));
-  const go = h('button', { className: 'rose', onclick: () => start() }, '카메라 켜기'), flip = h('button', { hidden: true, onclick: () => { pref.front = !pref.front; pref.lens = ''; save(); start(); } }, '앞뒤 바꾸기');
-  const root = h('main', { className: 'camera' }, video, turn, tally, h('div', { className: 'cbar' }, msg, h('label', {}, '이름', name), h('div', { className: 'cbtn' }, go, flip, res, lens))); app.replaceChildren(root);
+  const go = h('button', { className: 'rose', onclick: () => start() }, '카메라 켜기'), flip = h('button', { hidden: true, onclick: () => { pref.front = !pref.front; pref.lens = ''; pref.zoom = 0; save(); start(); } }, '앞뒤 바꾸기');
+  // 기기가 허용하는 것만 보여 준다. 아이폰 사파리는 확대와 색 고정은 되지만 초점 고정은 막혀 있다
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const zoomV = h('output'), zoom = h('input', { type: 'range', 'aria-label': '확대', oninput: () => { pref.zoom = +zoom.value; zoomV.textContent = pref.zoom.toFixed(1) + '배'; set({ zoom: pref.zoom }); }, onchange: () => save() }), zoomL = h('label', { className: 'czoom', hidden: true }, '확대', zoom, zoomV);
+  const focus = h('button', { hidden: true, onclick: async () => { pref.focus = !pref.focus; save(); await lockFocus(); draw(); } }), wb = h('button', { hidden: true, onclick: async () => { pref.wb = !pref.wb; save(); await set({ whiteBalanceMode: pref.wb ? 'manual' : 'continuous' }); draw(); } });
+  const caps = () => { try { return stream?.getVideoTracks()[0]?.getCapabilities?.() || {}; } catch { return {}; } }, has = (k, v) => [].concat(caps()[k] || []).includes(v);
+  const set = c => stream?.getVideoTracks()[0]?.applyConstraints({ advanced: [c] }).catch(() => {});
+  const lockFocus = () => { const d = stream?.getVideoTracks()[0]?.getSettings().focusDistance; return set(pref.focus ? { focusMode: 'manual', ...(d ? { focusDistance: d } : {}) } : { focusMode: 'continuous' }); };
+  async function restore() {
+    const z = caps().zoom; zoomL.hidden = !z || !(z.max > z.min);
+    if (!zoomL.hidden) { zoom.min = z.min; zoom.max = Math.min(z.max, 10); zoom.step = z.step || .1; const v = Math.max(z.min, Math.min(+zoom.max, pref.zoom || stream.getVideoTracks()[0].getSettings().zoom || 1)); zoom.value = v; zoomV.textContent = v.toFixed(1) + '배'; if (pref.zoom) await set({ zoom: v }); }
+    if (pref.wb && has('whiteBalanceMode', 'manual')) setTimeout(() => set({ whiteBalanceMode: 'manual' }), 1500); if (pref.focus && has('focusMode', 'manual')) setTimeout(lockFocus, 1500);
+  }
+  const guide = () => { const d = h('dialog', { className: 'sheet', onclose: () => d.remove() }, h('h2', {}, '주소창 없이 쓰기'), h('ol', {}, ['지금 이 화면에서 공유 버튼(네모에서 위로 나가는 화살표)을 누르세요. 안 보이면 점 세 개 안에 있습니다.', '“홈 화면에 추가”를 누르고, “웹 앱으로 열기”가 보이면 켜 주세요.', '홈 화면의 “예배 카메라”로 들어와 카메라를 다시 허용하세요.', '아이폰 설정 → 디스플레이 및 밝기 → 자동 잠금을 “안 함”으로 바꾸면 꺼지지 않습니다.'].map(t => h('li', {}, t))), h('button', { className: 'main', onclick: () => d.close() }, '확인')); document.body.append(d); d.showModal(); };
+  const full = h('button', { hidden: installed(), onclick: () => { const e = document.documentElement; if (!IOS && e.requestFullscreen) document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen().catch(() => {}); else guide(); } }, '주소창 없애기');
+  video.addEventListener('click', () => { if (stream) root.classList.toggle('bare'); }); // 화면을 누르면 버튼을 감추거나 다시 보인다
+  const root = h('main', { className: 'camera' }, video, turn, tally, h('div', { className: 'cbar' }, msg, h('label', {}, '이름', name), zoomL, h('div', { className: 'cbtn' }, go, flip, res, lens, focus, wb, full))); app.replaceChildren(root);
   function draw() {
-    root.classList.toggle('onair', on && !!stream); tally.textContent = !stream ? '' : `${me ? me.n + '번 ' : ''}${on ? '방송 중' : '대기 중'}`; go.hidden = !!stream; flip.hidden = res.hidden = !stream; turn.hidden = !stream || !(video.videoHeight > video.videoWidth);
-    msg.textContent = bad || (!stream ? '이 휴대폰을 예배 배경 카메라로 씁니다. 소리는 보내지 않습니다.' : links ? '연결됨. 이 화면을 켜 둔 채로 고정해 주세요.' + (q?.w ? ` ${Math.min(q.w, q.h)}p, ${q.mb.toFixed(1)}Mbps` + (q.low ? ' (회중 화면을 열면 더 선명하게 보냅니다)' : on && q.mb < 2.5 && q.why === 'bandwidth' ? '. 와이파이가 느려 화질이 낮아졌어요. 공유기에 가까이 두거나 5GHz로 연결해 주세요.' : q.why === 'cpu' ? '. 휴대폰이 바빠 화질이 낮아졌어요. 720p로 바꿔 보세요.' : '') : '') : !up ? '서버에 연결하는 중…' : eyes ? '맥과 연결하는 중… 계속 안 되면 같은 와이파이인지 확인해 주세요.' : '자막 화면을 기다리는 중…');
+    root.classList.toggle('onair', on && !!stream); tally.textContent = !stream ? '' : `${me ? me.n + '번 ' : ''}${on ? '방송 중' : '대기 중'}`; go.hidden = !!stream; flip.hidden = res.hidden = !stream; focus.hidden = !has('focusMode', 'manual'); focus.textContent = pref.focus ? '초점 고정됨' : '초점 고정'; focus.setAttribute('aria-pressed', !!pref.focus); wb.hidden = !has('whiteBalanceMode', 'manual'); wb.textContent = pref.wb ? '색 고정됨' : '색 고정'; wb.setAttribute('aria-pressed', !!pref.wb); turn.hidden = !stream || !(video.videoHeight > video.videoWidth);
+    msg.textContent = bad || (!stream ? '이 휴대폰을 예배 배경 카메라로 씁니다. 소리는 보내지 않습니다.' : links ? '연결됨. 이 화면을 켜 둔 채로 고정해 주세요.' + (q?.w ? ` ${Math.min(q.w, q.h)}p, ${q.mb.toFixed(1)}Mbps` + (q.rtt == null ? '' : `, 신호 왕복 ${q.rtt}ms`) + (q.low ? ' (회중 화면을 열면 더 선명하게 보냅니다)' : on && q.mb < 2.5 && q.why === 'bandwidth' ? '. 와이파이가 느려 화질이 낮아졌어요. 공유기에 가까이 두거나 5GHz로 연결해 주세요.' : q.why === 'cpu' ? '. 휴대폰이 바빠 화질이 낮아졌어요. 720p로 바꿔 보세요.' : q.rtt > 60 ? '. 와이파이가 붐벼 영상이 늦어질 수 있어요. 5GHz로 연결하거나 카메라 수를 줄여 주세요.' : '') : '') : !up ? '서버에 연결하는 중…' : eyes ? '맥과 연결하는 중… 계속 안 되면 같은 와이파이인지 확인해 주세요.' : '자막 화면을 기다리는 중…');
   }
   async function start() {
     bad = ''; const hd = pref.res !== '720', want = { width: { ideal: hd ? 1920 : 1280 }, height: { ideal: hd ? 1080 : 720 }, frameRate: { ideal: 30 } };
@@ -445,7 +460,7 @@ function camera(code) {
     const t = stream.getVideoTracks()[0]; t.addEventListener('ended', () => { if (stream?.getVideoTracks()[0] === t) { if (document.hidden) stream = null; else start(); draw(); } });
     video.srcObject = stream; video.classList.toggle('mirror', !!pref.front); video.play().catch(() => {}); keepAwake();
     send ||= RTC.sender(code, key, pref.id, () => pref.name || '', { line: ok => { up = ok; draw(); }, fail: s => { bad = s === 403 ? '이 QR은 더 이상 쓸 수 없어요. 자막 화면에서 카메라 QR을 다시 찍어 주세요.' : s === 503 ? '카메라는 8대까지 연결할 수 있어요.' : ''; draw(); }, me: (m, air) => { me = m || me; on = air; bad = ''; draw(); }, quality: x => { q = x; draw(); }, links: (n, k) => { links = n; eyes = k; draw(); } });
-    send.use(t); const now = t.getSettings().deviceId, all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId); lens.replaceChildren(...all.map((d, i) => h('option', { value: d.deviceId, selected: d.deviceId === now }, d.label || `렌즈 ${i + 1}`))); lens.hidden = all.length < 2; draw();
+    send.use(t); const now = t.getSettings().deviceId, all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId); lens.replaceChildren(...all.map((d, i) => h('option', { value: d.deviceId, selected: d.deviceId === now }, d.label || `렌즈 ${i + 1}`))); lens.hidden = all.length < 2; await restore(); draw();
   }
   video.addEventListener('resize', draw); document.addEventListener('visibilitychange', () => { if (!document.hidden && send && (!stream || stream.getVideoTracks()[0].readyState === 'ended')) start(); });
   if (!/^[0-9a-f]{20}$/.test(key) || !RTC.can || !navigator.mediaDevices) { bad = RTC.can && navigator.mediaDevices ? '자막 화면의 공유 → 카메라 QR로 들어와 주세요.' : '이 브라우저에서는 카메라를 쓸 수 없어요. 사파리나 크롬으로 열어 주세요.'; go.disabled = true; }
