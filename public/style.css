@@ -457,3 +457,8 @@ body{--foot:0px!important}
 @media(min-width:1000px) and (orientation:landscape) and (max-height:820px){.live .now{--nh:calc(100dvh - var(--top) - var(--sig) - 254px)}}
 @media(orientation:landscape) and (max-height:500px){.live .now{--nh:calc(100dvh - var(--top) - var(--sig) - 66px)}}
 .bar .pc,.bar .acts button{white-space:nowrap}
+
+/* 카메라 절전 모드 */
+.slp{position:absolute;inset:0;z-index:5;background:#000;display:grid;place-items:center;touch-action:manipulation}.camera.asleep>video{display:none}.camera.asleep::after{display:none}
+.slphint{margin:0;padding:0 24px;text-align:center;font-size:17px;color:#999;opacity:0;transition:opacity .6s}.slphint.on{opacity:1}
+.slpstate{position:absolute;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom));text-align:center;font-size:14px;color:#3a3a3a}.slpstate.oncam{color:#8f1a28}.slpstate.bad{color:#ffb020;font-size:18px;font-weight:700}
