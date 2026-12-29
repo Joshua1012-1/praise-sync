@@ -24,7 +24,9 @@ const count = code => { const a = [...(streams.get(code) || [])]; return { n: a.
 const dropImg = (r, id) => { const i = r.imgs.get(id); if (i) { imgTotal -= i.data.length; r.imgs.delete(id); } };
 const newRoom = key => ({ key, songs: [], pos: cleanPos(), look: cleanLook(), imgs: new Map(), lib: new Map(), libSize: 0, rev: 0, touched: Date.now() });
 const between = (v, lo, hi, d) => Number.isInteger(v) ? Math.min(hi, Math.max(lo, v)) : d;
-const cleanLook = l => ({ lines: between(l?.lines, 1, 8, 4), join: !!l?.join, size: between(l?.size, 40, 160, 100), lh: between(l?.lh, 100, 220, 142), ls: between(l?.ls, -8, 30, 0), pos: /^[tmb][lcr]$/.test(l?.pos) ? l.pos : 'mc', name: str(l?.name, 40), theme: str(l?.theme, 20), noTitle: !!l?.noTitle, bg: str(l?.bg, 40), font: str(l?.font, 20), dim: Math.min(80, int(l?.dim)), imgs: [...new Set((Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)))].slice(0, MAX_IMGS) });
+const cleanCues = c => c && Array.isArray(c.list) ? { at: Number.isSafeInteger(c.at) && c.at > 0 ? Math.min(c.at, Date.now() + 864e5) : 0, list: c.list.map(x => str(x, 40).trim()).filter(Boolean).slice(0, 40) } : null; // 찬양 인도자가 직접 만든 멘트
+const newer = (a, b) => (b?.at || 0) > (a?.at || 0) ? b : a;
+const cleanLook = l => ({ cues: cleanCues(l?.cues), lines: between(l?.lines, 1, 8, 4), join: !!l?.join, size: between(l?.size, 40, 160, 100), lh: between(l?.lh, 100, 220, 142), ls: between(l?.ls, -8, 30, 0), pos: /^[tmb][lcr]$/.test(l?.pos) ? l.pos : 'mc', name: str(l?.name, 40), theme: str(l?.theme, 20), noTitle: !!l?.noTitle, bg: str(l?.bg, 40), font: str(l?.font, 20), dim: Math.min(80, int(l?.dim)), imgs: [...new Set((Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)))].slice(0, MAX_IMGS) });
 // 파일 이름이 아니라 실제 내용으로 그림인지 확인한다
 const imgType = b => b.length < 12 ? null : /^GIF8[79]a/.test(b.toString('latin1', 0, 6)) ? 'image/gif' : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : b.toString('latin1', 1, 4) === 'PNG' && b[0] === 0x89 ? 'image/png' : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null;
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
@@ -79,6 +81,7 @@ async function handle(req, res) {
     if (pm[2] === 'signal') {
       if (!same(boardKey(r.key), String(req.headers['x-board-key'] || ''))) return json(res, 403, { error: 'key' });
       const b = await body(req), text = str(b.text, 40).trim();
+      if (b.cues) { r.look.cues = newer(r.look.cues, cleanCues(b.cues)) || null; r.touched = Date.now(); cast(pm[1], 'cues', r.look.cues, ['lead', 'board']); return json(res, 200, { ok: true }); }
       r.sig = text ? { id: crypto.randomBytes(4).toString('hex'), text, at: Date.now(), song: Number.isInteger(b.song) ? int(b.song) : null, page: Number.isInteger(b.page) ? int(b.page) : null } : null;
       r.touched = Date.now(); cast(pm[1], 'sig', sigOut(r), ['lead', 'board']); // 회중 화면과 싱어에게는 보내지 않는다
       return json(res, 200, { ok: true });
@@ -135,7 +138,7 @@ async function handle(req, res) {
     }
     r.touched = Date.now(); r.pos = cleanPos(b.pos);
     const by = str(b.by, 40);
-    if (Array.isArray(b.songs)) { r.songs = cleanSongs(b.songs); r.look = cleanLook(b.look); r.rev = Number.isSafeInteger(b.rev) && b.rev > 0 ? b.rev : 0; for (const id of [...r.imgs.keys()]) if (!r.look.imgs.includes(id)) dropImg(r, id); cast(code, 'state', { songs: r.songs, pos: r.pos, look: r.look, rev: r.rev, by }); }
+    if (Array.isArray(b.songs)) { r.songs = cleanSongs(b.songs); { const had = r.look.cues; r.look = cleanLook(b.look); r.look.cues = newer(r.look.cues, had) || null; } r.rev = Number.isSafeInteger(b.rev) && b.rev > 0 ? b.rev : 0; for (const id of [...r.imgs.keys()]) if (!r.look.imgs.includes(id)) dropImg(r, id); cast(code, 'state', { songs: r.songs, pos: r.pos, look: r.look, rev: r.rev, by }); }
     else cast(code, 'pos', { ...r.pos, by });
     return json(res, 200, { ok: true, missing: r.look.imgs.filter(i => !r.imgs.has(i)) });
   }

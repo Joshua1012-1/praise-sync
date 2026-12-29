@@ -12,7 +12,7 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .shell{position:fixed;inset:0 0 auto;height:var(--H);background:var(--paper)}
 body{margin:0;background:var(--edge,#2b1d4f);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
 button,input,textarea,select{font:inherit;color:inherit}
-button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:6px;background:var(--paper);font-weight:600;cursor:pointer;touch-action:manipulation}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:6px;background:var(--paper);font-weight:600;cursor:pointer}
 button.main{background:var(--violet);border-color:var(--violet);color:#fff}
 button.rose{background:var(--rose);border-color:var(--rose);color:var(--deep)}
 button.bare{border-color:transparent;background:transparent}
@@ -262,14 +262,20 @@ body{--sig:60px}
 /* 위쪽 메뉴: 시계는 항상 한가운데 */
 .bar{position:fixed;top:0;left:0;right:0;height:var(--top);z-index:5;background:var(--violet);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px 12px;padding:max(8px,var(--st)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
 .bar .left{display:flex;align-items:center;gap:10px}.bar .left .tabs{flex:none}.bar .acts{display:flex;gap:8px;justify-content:flex-end}
-.clock{font-size:30px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.clock i{font-style:normal;display:inline-block;width:.42em;text-align:center;animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.clock{font-size:30px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.clock i{font-style:normal;display:inline-block;width:.42em;text-align:center;}
 @media(max-width:699px){body{--top:calc(112px + var(--st))}.bar{grid-template-areas:"stat clock acts" "tabs tabs tabs";row-gap:6px;padding-block:max(4px,var(--st)) 6px}.bar .left{display:contents}.bar .stat{grid-area:stat}.clock{grid-area:clock;font-size:27px}.bar .acts{grid-area:acts}.bar .tabs{grid-area:tabs}.bar .tabs button{flex:1}}
 @media(min-width:700px) and (min-height:600px){.clock{font-size:36px}}
-/* 신호 색: 종류마다 다르다 */
-.k-again{--k:#ff8fb3}.k-move{--k:#7cc8f5}.k-play{--k:#86dca0}.k-dyn{--k:#ffc857}.k-key{--k:#c9a7ff}.k-stop{--k:#ff7a6b}.k-free{--k:#fff}
-.keys button.k,.keys.main button.k,.keys.main button.k:first-child{background:var(--k);color:#1b1524}
-.big.fresh,.sig.fresh{background:var(--k,#fff);color:#1b1524}.big.fresh small,.sig.fresh small{color:#1b1524}.sig.fresh .rose{background:#1b1524;border-color:#1b1524;color:#fff}
-.sb.lead{background:var(--violet)}.sb.lead .big:not(.fresh){background:var(--deep)}.sb .role{display:inline-block;font-size:14px;font-weight:600;background:var(--rose);color:var(--deep);border-radius:4px;padding:1px 10px;margin-bottom:4px}.sb.lead .role{background:#fff}
+/* 찬양 인도자 신호는 테마와 상관없이 언제나 검정 바탕에 형광 연두 한 가지 */
+:root{--cue:#c6ff1a}
+.sig,.sig.none{background:#0c0c0c;color:var(--cue)}.sig.none .st{color:#b5b5b5}.sig small{color:#cfcfcf}.sig .rose{background:var(--cue);border-color:var(--cue);color:#0c0c0c}
+.sig.fresh{background:var(--cue);color:#0c0c0c}.sig.fresh small{color:#0c0c0c}.sig.fresh .rose{background:#0c0c0c;border-color:#0c0c0c;color:var(--cue)}
+.big{background:#0c0c0c;color:var(--cue)}.big.none .say{color:#b5b5b5}.big small{color:#cfcfcf}.big.fresh{background:var(--cue);color:#0c0c0c}.big.fresh small{color:#0c0c0c}
+.sb.lead{background:var(--violet)}.sb.lead .big:not(.fresh){background:#0c0c0c}.sb .role{display:inline-block;font-size:14px;font-weight:600;background:var(--rose);color:var(--deep);border-radius:4px;padding:1px 10px;margin-bottom:4px}.sb.lead .role{background:var(--cue);color:#0c0c0c}
+.keys button.cue,.keys.main button.cue:first-child,.edithead .cue{background:var(--cue);color:#0c0c0c;border:0}.keys button.part{background:#0c0c0c;color:var(--cue);border:2px solid var(--cue)}
+.editbtn{justify-self:center;background:transparent;color:#fff;border-color:var(--edge2)}
+.edithead{display:flex;justify-content:space-between;align-items:center;font-size:20px}.edithead .cue{min-width:88px}
+.cuelist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.cuelist li{display:flex;align-items:center;background:#fff;color:var(--ink);border-radius:6px;padding-left:6px}.cuelist li.drag{outline:3px solid var(--cue)}.cuelist input{flex:1;border:0;background:transparent;font-size:17px;font-weight:600}
+.cuelist .del,.cuelist .grip{flex:none;border:0;background:transparent;min-height:50px}.cuelist .del{padding:0 8px;font-size:14px;color:#a3214f}.cuelist .grip{width:48px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:grab}
 /* 테마 고르기 */
 .smp{position:relative}.smp b{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:21px;text-shadow:0 1px 5px #000d;background:#0003}
 .themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px}.themes button{padding:0 0 8px;overflow:hidden;font-size:14px}.themes i{display:block;height:48px;margin-bottom:8px}.themes [aria-pressed=true]{outline:4px solid var(--rose);outline-offset:1px;background:var(--violet);color:#fff}
@@ -317,3 +323,6 @@ body{--sig:60px}
 }
 @media(min-width:1000px) and (orientation:landscape){.nx .stage{width:128px}.nx .meta{font-size:16px!important}.ntext{font-size:15px}.live .info{font-size:15px}.live .info .bare{font-size:18px}.live .pg{font-size:16px;padding:10px 14px}}
 @media(orientation:landscape) and (max-height:500px){.wrap:has(>.live){padding-block:6px}.live .now{--nh:calc(100dvh - var(--top) - var(--sig) - var(--foot) - 62px)}.live .now>.meta{display:none}.live .info{display:none}.nx .stage{width:56px}.live .chips button{min-height:36px}.live .pg{min-height:60px;font-size:14px;padding:6px 10px}}
+
+/* 확대 막기: 스크롤만 허용 */
+*{touch-action:pan-x pan-y}.grip,.sig header{touch-action:none}.songs .grip,.cuelist .grip{touch-action:none}input[type=range]{touch-action:pan-y}
