@@ -439,3 +439,21 @@ body{--foot:0px!important}
 
 @media(min-width:700px) and (max-width:1240px){.bar .pc{padding:0 10px;font-size:14px}}
 @media(hover:hover) and (pointer:fine) and (min-width:700px) and (max-width:1240px){.bar .stat{display:none}.today{font-size:20px;max-width:18vw}}
+
+/* 머리줄: 날짜와 시각은 붙이고 예배 제목은 띄운다 */
+.mid{gap:36px}.clock,.mid .clock{display:flex;align-items:baseline;gap:.35em;font-size:28px}.clock .hms{font-variant-numeric:tabular-nums}
+.today{font-size:28px;max-width:min(30vw,520px)}
+@media(min-width:1500px){.mid{gap:48px}.mid .clock,.today{font-size:34px}}
+@media(min-width:700px) and (max-width:1240px){.mid{gap:20px}.mid .clock,.today{font-size:20px}}
+@media(min-width:700px) and (max-width:1000px){.mid{gap:14px}.mid .clock,.today{font-size:17px}.today{max-width:16vw}}
+@media(max-width:699px){.mid{gap:3px}.mid .clock{font-size:17px}.today{font-size:15px;max-width:50vw}.bar .stat{font-size:12px}}
+/* ON AIR */
+.onair-badge{justify-self:start;display:flex;align-items:center;gap:9px;padding:5px 13px 5px 11px;border-radius:6px;background:#26262a;color:#8b8b92;font-size:19px;line-height:1.3;font-weight:700;white-space:nowrap}
+.onair-badge i{width:13px;height:13px;border-radius:50%;background:#5c5c63;flex:none}.onair-badge.on{background:#3a0008;color:#ff3b4e}.onair-badge.on i{background:#ff1f36;box-shadow:0 0 10px #ff1f36}
+@media(max-width:699px){.onair-badge{grid-column:1;grid-row:2;align-self:end;font-size:14px;padding:3px 9px;gap:7px}.onair-badge i{width:10px;height:10px}.sig.none .st{grid-row:1}}
+@media(orientation:landscape) and (max-height:500px){.onair-badge{font-size:14px;padding:3px 9px}}
+/* 송출 화면 아래 글자를 없앤 만큼 화면을 키운다 */
+@media(min-width:600px) and (orientation:landscape){.live .now{--nh:calc(100dvh - var(--top) - var(--sig) - 278px)}}
+@media(min-width:1000px) and (orientation:landscape) and (max-height:820px){.live .now{--nh:calc(100dvh - var(--top) - var(--sig) - 254px)}}
+@media(orientation:landscape) and (max-height:500px){.live .now{--nh:calc(100dvh - var(--top) - var(--sig) - 66px)}}
+.bar .pc,.bar .acts button{white-space:nowrap}

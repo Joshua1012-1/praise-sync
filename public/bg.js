@@ -176,7 +176,8 @@
     return { el, set(n, dim, whole, cut) {
       n = P[n] || isImg(n) || n === 'cam' || isPeer(n) ? n : ''; el.hidden = !n; veil.style.opacity = n ? dim / 100 : 0;
       if (n !== id) { id = n; build(cut); return; }
-      if (isPeer(n) && node) { const s = window.RTC?.stream(n.slice(2)); if (s && node.srcObject !== s) { node.srcObject = s; node.play().catch(() => {}); } } wake();
+      if (n === 'cam' && node?.paused && node.srcObject) node.play().catch(() => {}); // 다른 메뉴에 다녀오면 멈춰 있다
+      if (isPeer(n) && node) { const s = window.RTC?.stream(n.slice(2)); if (s && (node.srcObject !== s || node.paused)) { node.srcObject = null; node.srcObject = s; node.play().catch(() => {}); } } wake();
     }, retry(n) { if (n === id && node?.style.visibility === 'hidden') { node.src = urlOf(id) + '?r=' + Date.now(); node.style.visibility = ''; } } };
   }
   window.BG = { cam, presets: P, isImg, thumb, layer };

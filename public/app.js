@@ -268,7 +268,7 @@ function home() {
 /* ---------- 팀원 화면 ---------- */
 function viewer(code, screen) {
   if (!screen) store.set('praise.last', '/' + code);
-  let look = NOLOOK, songs = [], pos = startOf(0), waiting = true, timer, typed = '', ch = null, onKeyOf = () => {}, near = 0, linked = false;
+  let look = NOLOOK, songs = [], pos = startOf(0), waiting = true, timer, typed = '', typedAt = 0, ch = null, onKeyOf = () => {}, near = 0, linked = false;
   const isNear = () => Date.now() - near < 5000;
   const take = d => { waiting = false; songs = d.songs; pos = d.pos; look = { ...NOLOOK, ...d.look }; draw(); primeFont(songs, look); };
   const pref = store.get('praise.view') || { scale: 1, light: false };
@@ -317,7 +317,7 @@ function viewer(code, screen) {
       if (isNear()) return ch.postMessage(d);
       // 자막 화면도 인터넷도 없으면 이 창에서 직접 넘긴다
       if (linked || !songs.length || d === 2) return;
-      if (typeof d === 'object') { if (/\d/.test(d.k)) return void (typed = (typed + d.k).slice(0, 3)); const n = +typed; typed = ''; if (d.k !== 'Enter') return; if (n && n <= pagesOf(songs[pos.song]).length) pos = { ...pos, page: n - 1, blank: false, black: false, title: false, wait: false }; }
+      if (typeof d === 'object') { if (/\d/.test(d.k)) return void (typed = (typed + d.k).slice(0, 3)); const n = +typed, had = typed; typed = ''; if (d.k !== 'Enter') return; if (!had) { if (Date.now() - typedAt < 1000) return; pos = { ...(step(songs, pos, 1) || pos), air: pos.air, cut: pos.cut }; } else typedAt = Date.now(); if (n && n <= pagesOf(songs[pos.song]).length) pos = { ...pos, page: n - 1, blank: false, black: false, title: false, wait: false }; }
       else { typed = ''; pos = d === 3 ? { ...pos, black: !pos.black } : d === 4 ? { ...pos, wait: !pos.wait } : d === 0 ? { ...pos, blank: pos.wait || !pos.blank, wait: false } : { ...(step(songs, pos, d) || pos), air: pos.air, cut: pos.cut }; }
       draw();
     });
@@ -492,7 +492,7 @@ function leader() {
   if (!S) return location.replace('/');
   S.look = { ...NOLOOK, ...S.look }; useLook(S.look);
   const auth = { 'X-Leader-Key': S.key }, urlOf = id => `/api/rooms/${S.code}/bg/${id}`, PC = matchMedia('(hover:hover) and (pointer:fine)').matches, liveBg = BG.layer(urlOf, PC), testBg = BG.layer(urlOf, PC);
-  let scope = 'all', screens = 0, boards = 0, sig = null, began = Date.now();
+  let scope = 'all', screens = 0, boards = 0, sig = null;
   let tab = S.songs.length ? 'live' : 'edit', sel = 0, online = false, count = 0, busy = false, wantSongs = !!S.dirty, wantPos = false, retry;
   const keep = () => store.set('praise.lead', S), outPos = () => ({ ...clampPos(S.songs, S.pos), air: S.air || '', cut: !!S.cut }), takePos = d => { S.pos = d; S.air = d.air || ''; S.cut = !!d.cut; };
   if (S.air && Date.now() - (S.airAt || 0) > 3 * 3600e3) S.air = ''; // 지난 예배의 카메라가 갑자기 나오지 않게
@@ -541,7 +541,7 @@ function leader() {
   const ch = window.BroadcastChannel && new BroadcastChannel('praise.' + S.code); let nearAt = 0, primeT;
   const isNear = () => Date.now() - nearAt < 5000;
   function relay() { ch?.postMessage({ t: 's', songs: S.songs, pos: outPos(), look: S.look, ck: S.ckey }); clearTimeout(primeT); primeT = setTimeout(() => primeFont(S.songs, S.look), 1500); }
-  if (ch) { ch.onmessage = e => { const d = e.data; if (d?.t === 'hello' || d?.t === 'here') { nearAt = Date.now(); if (d.t === 'hello') relay(); } else if (d?.t === 'num') numKey(d.k); else if (d?.t === 'air') airNum(d.n); else if (typeof d === 'number') d === 3 ? dark() : d === 2 ? jump() : d === 4 ? before() : d === 0 ? hideLyric() : move(d); }; setInterval(() => ch.postMessage({ t: 'beat' }), 1500); }
+  if (ch) { ch.onmessage = e => { const d = e.data; if (d?.t === 'hello' || d?.t === 'here') { nearAt = Date.now(); if (d.t === 'hello') relay(); } else if (d?.t === 'num') { if (!numKey(d.k) && d.k === 'Enter') enter(); } else if (d?.t === 'air') airNum(d.n); else if (typeof d === 'number') d === 3 ? dark() : d === 2 ? jump() : d === 4 ? before() : d === 0 ? hideLyric() : move(d); }; setInterval(() => ch.postMessage({ t: 'beat' }), 1500); }
   let typing;
   const changed = (delay = 0) => { S.dirty = true; S.rev = Math.max(Date.now(), (S.rev || 0) + 1); shelve(); keep(); relay(); clearTimeout(typing); typing = setTimeout(() => { wantSongs = true; push(); }, delay); };
   const go = p => { if (!p) return; S.pos = p; wantPos = true; S.dirty = true; if (numBuf) setNum(''); keep(); relay(); push(); drawLive(); };
@@ -550,7 +550,7 @@ function leader() {
     catch { toast('서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'); }
   }
 
-  const status = h('div', { className: 'stat' }), hh = h('span'), mm = h('span'), colon = h('i', {}, ':'), clock = h('time', { className: 'clock', 'aria-label': '현재 시간' }, hh, colon, mm);
+  const status = h('div', { className: 'stat' }), day = h('span', { className: 'day' }), tick = h('span', { className: 'hms' }), clock = h('time', { className: 'clock', 'aria-label': '오늘 날짜와 현재 시간' }, day, tick);
   function stat() {
     status.className = 'stat' + (online ? '' : ' bad');
     status.textContent = online ? `${count}명 보는 중` + (boards ? `, 싱크보드 ${boards}명` : '') + '' : '인터넷 끊김. ' + (isNear() ? '회중 화면은 계속 나와요' : '다시 연결 중');
@@ -584,28 +584,27 @@ function leader() {
     w.focus(); toast(placed ? '다른 모니터에 띄웠어요. 그 화면을 두 번 누르면 꽉 찹니다.' : '창을 회중 쪽 모니터로 옮기고 두 번 눌러 주세요.');
   }
   /* 찬양 인도자 신호: 메뉴 바로 아래 고정된 한 줄. 신호가 없어도 자리를 비워 두어 화면이 밀리지 않는다 */
-  const sText = h('div', { className: 'st', role: 'status', 'aria-live': 'assertive' }), sWhen = h('small');
+  const sText = h('div', { className: 'st', role: 'status', 'aria-live': 'assertive' }), lamp = h('i'), onAir = h('div', { className: 'onair-badge', role: 'img' }, lamp, 'ON AIR'); // 회중 화면이 열려 있으면 빨간불
   const sGo = h('button', { className: 'rose', onclick: () => jump() }), sClr = h('button', { onclick: () => fetch(`/api/rooms/${S.code}/board?clear`, { method: 'POST', headers: auth }).catch(() => toast('지우지 못했어요.')) }, '확인');
-  const panel = h('aside', { className: 'sig', 'aria-label': '찬양 인도자 신호' }, sWhen, sText, h('div', { className: 'sa' }, sGo, sClr));
+  const panel = h('aside', { className: 'sig', 'aria-label': '찬양 인도자 신호' }, onAir, sText, h('div', { className: 'sa' }, sGo, sClr));
   app.append(panel);
   const target = () => { const s = sig && sig.song != null && S.songs[sig.song]; return s && pagesOf(s)[sig.page] ? { song: sig.song, page: sig.page, blank: false } : null; };
   function jump() { const t = target(); if (t) go(t); }
   function drawSig() {
     if (sig && Date.now() - sig.at >= FRESH) sig = null; // 5초 뒤에는 사라진다
-    panel.className = 'sig ' + (sig ? 'fresh' : 'none'); sText.textContent = sig ? sig.text : '찬양 인도자 신호를 기다리는 중'; sWhen.textContent = ''; const t = target(); sGo.hidden = !t; sClr.hidden = !sig;
+    panel.className = 'sig ' + (sig ? 'fresh' : 'none'); sText.textContent = sig ? sig.text : '찬양 인도자 신호를 기다리는 중'; const t = target(); sGo.hidden = !t; sClr.hidden = !sig;
     if (t) { const g = pagesOf(S.songs[t.song])[t.page]; sGo.textContent = `${t.song !== S.pos.song ? titleOf(S.songs[t.song]) : g.label || t.page + 1 + '페이지'} 띄우기 (G)`; }
   }
 
 
   /* 시계와 상태 */
-  const spent = h('button', { className: 'bare', title: '누르면 0부터 다시 셉니다', onclick: () => { began = Date.now(); drawInfo(); } }), scr = h('span'), info = h('div', { className: 'info' }, spent, scr);
   function drawInfo() {
-    drawName();
-    const d = new Date(), t = Math.floor((Date.now() - began) / 1000), z = n => String(n).padStart(2, '0');
-    hh.textContent = z(d.getHours()); mm.textContent = z(d.getMinutes()); const on = screens || isNear(); if (!online) stat(); spent.textContent = `진행 ${t >= 3600 ? Math.floor(t / 3600) + ':' : ''}${z(Math.floor(t / 60) % 60)}:${z(t % 60)}`; scr.textContent = !on ? '회중 화면 꺼짐' : S.pos.black ? '검은 화면 띄움' : S.pos.wait ? '예배 전 화면 띄움' : S.pos.blank ? '가사 숨김' : '회중 화면 켜짐'; scr.className = on && !S.pos.blank && !S.pos.black ? '' : 'warn';
+    drawName(); const d = new Date(), z = n => String(n).padStart(2, '0'), put = (e, v) => { if (e.textContent !== v) e.textContent = v; };
+    put(day, `${d.getMonth() + 1}월 ${d.getDate()}일(${'일월화수목금토'[d.getDay()]})`); put(tick, `${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`);
+    if (!online) stat(); const on = !!(screens || isNear()); onAir.classList.toggle('on', on); onAir.setAttribute('aria-label', on ? '회중 화면이 켜져 있음' : '회중 화면이 꺼져 있음');
+    lamp.style.opacity = !on || Date.now() % 1000 < 550 ? 1 : .15; // 기기의 동작 줄이기 설정과 상관없이 1초에 한 번 깜빡인다
   }
-  setInterval(drawInfo, 1000); setInterval(drawSig, 250);
-  setInterval(() => { colon.style.opacity = Date.now() % 1000 < 500 ? 1 : 0; }, 100); // 기기의 동작 줄이기 설정과 상관없이 1초에 한 번 깜빡인다
+  setInterval(drawInfo, 150); setInterval(drawSig, 250);
 
   /* 배경 */
   // 사진은 줄여서 올리고, GIF는 움직임이 살아 있도록 원본 그대로 올린다
@@ -883,11 +882,11 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
   const V = {};
   {
     const e = (k, tag, p, ...kids) => V[k] = h(tag, p, ...kids);
-    e('chips', 'div', { className: 'chips' }); V.now = stage(liveBg); e('hid', 'div', { className: 'hid' }, '가사 숨김'); V.now.el.append(V.hid); e('name', 'span'); e('num', 'span'); e('pages', 'div', { className: 'pages' });
+    e('chips', 'div', { className: 'chips' }); V.now = stage(liveBg); e('hid', 'div', { className: 'hid' }, '가사 숨김'); V.now.el.append(V.hid); e('pages', 'div', { className: 'pages' });
     e('cams', 'div', { className: 'cams', hidden: true });
     e('hide', 'button', { onclick: () => hideLyric() }); e('dark', 'button', { onclick: () => dark() }); e('before', 'button', { onclick: () => before() });
     e('root', 'div', { className: 'live' },
-      h('section', { className: 'now', 'aria-label': '지금 보이는 가사' }, V.now.el, h('div', { className: 'meta' }, V.name, info, V.num), h('div', { className: 'ctl' }, V.hide, V.dark, V.before), V.chips, V.cams),
+      h('section', { className: 'now', 'aria-label': '지금 보이는 가사' }, V.now.el, h('div', { className: 'ctl' }, V.hide, V.dark, V.before), V.chips, V.cams),
       h('section', { className: 'jump', 'aria-label': '누르면 바로 이동' }, V.pages));
     V.left = V.root.firstChild; V.right = V.root.lastChild;
   }
@@ -918,13 +917,14 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
       if (!t) { t = { no: h('b'), name: h('span') }; t.v = w.id ? h('video', { muted: true, playsInline: true, autoplay: true }) : h('div', { className: 'ph' }, w.key === 'cam' ? 'CAM' : ''); t.el = h('button', { className: 'tile', onclick: () => setAir(w.key) }, t.v, t.no, t.name); tiles.set(w.key, t); }
       if (camRow.children[i] !== t.el) camRow.insertBefore(t.el, camRow.children[i] || null);
       t.no.textContent = w.no; t.name.textContent = w.id && !w.live && w.name !== '연결 끊김' ? w.name + ' 연결 중' : w.name; t.el.setAttribute('aria-pressed', a === w.key); t.el.title = PC && w.no !== '' ? `Shift+${w.no}` : '';
-      if (w.id) { const s = RTC.stream(w.id); if (t.v.srcObject !== s) { t.v.srcObject = s; if (s) t.v.play().catch(() => {}); } }
+      if (w.id) { const s = RTC.stream(w.id); if (t.v.srcObject !== s || (s && t.v.paused)) { t.v.srcObject = null; t.v.srcObject = s; if (s) t.v.play().catch(() => {}); } }
     });
     // 원래 배경 칸에는 지금 곡의 배경을 작게 보여 준다
     const b0 = bgOf(S.songs[clampPos(S.songs, S.pos).song], S.look), t0 = tiles.get('').v; if (t0.dataset.bg !== b0) { t0.dataset.bg = b0; t0.replaceChildren(...(BG.isImg(b0) ? [h('img', { src: urlOf(b0), alt: '' })] : BG.presets[b0] ? [BG.thumb(b0)] : [])); }
     { const end = canWin ? addWinBtn : addCam; if (camRow.lastChild !== end) camRow.append(addCam, ...(canWin ? [addWinBtn] : [])); }
     mixBtn.textContent = S.cut ? '전환: 바로' : '전환: 부드럽게'; if (document.activeElement !== airDim) airDim.value = S.look.airDim ?? 25;
   }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && tab === 'live') drawLive(); });
   let was = new Set();
   addEventListener('praise-peer', () => { const now = new Set(RTC.cams().filter(c => c.live).map(c => c.id)); for (const c of RTC.cams()) if (c.live && !was.has(c.id)) toast(`${c.name || '카메라 ' + c.n}이 연결됐어요.`); was = now; if (tab === 'live') drawLive(); });
   async function camLink() { // 카메라 키를 받아 이 화면과 회중 화면에서 영상을 받을 준비를 한다
@@ -955,7 +955,6 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
       V.pages.replaceChildren(...groups);
     }
     point([...V.chips.children], p.song); const cur = p.title ? first : cards[p.page], lit = p.blank || p.wait ? null : cur; for (const c of [first, ...cards]) c?.setAttribute('aria-current', c === lit); for (const x of groups) x.classList.toggle('on', !!lit && x.contains(lit));
-    V.name.textContent = titleOf(s) + (s.key ? ` (${s.key})` : ''); V.num.textContent = p.wait ? '예배 전 화면' : p.title ? '제목 화면' : pages.length ? [pages[p.page].label, `${p.page + 1}/${pages.length}`].filter(Boolean).join('  ') : '';
     liveBg.set(...airBg(sceneBg(s, S.look, p.wait), outPos(), S.look)); drawCams();
     const c = V.chips.children[p.song], left = V.chips.scrollLeft; if (c.offsetLeft < left || c.offsetLeft + c.offsetWidth > left + V.chips.clientWidth) V.chips.scrollLeft = c.offsetLeft - 20;
     // 지금 페이지가 목록 밖에 있으면 목록만 움직인다
@@ -972,7 +971,9 @@ const key = t => PC ? ` (${t})` : '';
   // 숫자를 누르고 엔터를 쳐야 그 페이지로 간다. 엔터 전까지는 자막 화면에만 번호가 보인다. Esc는 취소, 백스페이스는 한 자리 지우기
   let numBuf = '';
   function setNum(v) { numBuf = v.slice(0, 3); numBuf ? V.now.el.setAttribute('data-num', (+numBuf ? numBuf + '페이지로' : RULE.intro ? '제목 화면으로' : '0페이지로') + '? Enter') : V.now.el.removeAttribute('data-num'); }
-  function fireNum() { const v = +numBuf, n = pagesOf(S.songs[S.pos.song]).length; setNum(''); if (!v && RULE.intro) go(startOf(S.pos.song)); else if (v >= 1 && v <= n) go({ song: S.pos.song, page: v - 1, blank: false }); else toast(`${v}페이지는 없어요. 이 곡은 ${n}페이지까지입니다.`); }
+  // 번호로 이동한 뒤 1초 동안은 엔터를 또 눌러도 무시한다 (두 번 눌러 한 장 더 넘어가는 실수 방지)
+  let numAt = 0; const enter = () => { if (Date.now() - numAt > 1000) move(1); };
+  function fireNum() { numAt = Date.now(); const v = +numBuf, n = pagesOf(S.songs[S.pos.song]).length; setNum(''); if (!v && RULE.intro) go(startOf(S.pos.song)); else if (v >= 1 && v <= n) go({ song: S.pos.song, page: v - 1, blank: false }); else toast(`${v}페이지는 없어요. 이 곡은 ${n}페이지까지입니다.`); }
   // 숫자와 관련된 키면 처리하고 true
   function numKey(k) {
     if (/^\d$/.test(k)) { setNum(numBuf + k); return true; }
@@ -984,6 +985,7 @@ const key = t => PC ? ` (${t})` : '';
     if (tab !== 'live' || dlg.open || libDlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.shiftKey && /^Digit\d$/.test(e.code)) { e.preventDefault(); if (!e.repeat) airNum(+e.code[5]); return; }
     if (!e.repeat && numKey(e.key)) return e.preventDefault();
+    if (e.key === 'Enter') { if (e.target.closest?.('button,a,summary')) return; e.preventDefault(); if (!e.repeat) enter(); return; }
     if (e.code === 'KeyG') return jump(); if (e.code === 'KeyK') return dark(); if (e.code === 'KeyW') return before(); if (e.code === 'KeyF' && !e.repeat) return fullPage();
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { if (e.repeat) return e.preventDefault(); if (e.key === ' ' && e.target.closest?.('button')) return; e.preventDefault(); move(1); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); if (!e.repeat) move(-1); }
