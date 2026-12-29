@@ -462,3 +462,13 @@ body{--foot:0px!important}
 .slp{position:absolute;inset:0;z-index:5;background:#000;display:grid;place-items:center;touch-action:manipulation}.camera.asleep>video{display:none}.camera.asleep::after{display:none}
 .slphint{margin:0;padding:0 24px;text-align:center;font-size:17px;color:#999;opacity:0;transition:opacity .6s}.slphint.on{opacity:1}
 .slpstate{position:absolute;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom));text-align:center;font-size:14px;color:#3a3a3a}.slpstate.oncam{color:#8f1a28}.slpstate.bad{color:#ffb020;font-size:18px;font-weight:700}
+
+/* 찬양 인도자: 버튼이 화면을 꽉 채운다 */
+.sb.lead{gap:10px;padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}.sb.lead header{flex:none;min-height:44px}.sb.lead h1{font-size:clamp(19px,3.6vmin,30px)}.sb.lead .after{margin:0;font-size:14px}.sb.lead .after:empty{display:none}.sb.lead .tone{font-size:clamp(17px,3.4vmin,30px);padding:2px 10px}
+.pad:not(.editing){flex:1 1 0;display:flex;flex-direction:column;gap:10px;min-height:0}
+.pad .keys{flex:1 1 0;display:grid;grid-auto-rows:minmax(60px,1fr);gap:8px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.pad .keys button,.pad .keys.main button:first-child{min-width:0;width:auto;height:auto;min-height:0;grid-column:auto;padding:4px 8px;border-radius:10px;font-weight:700;line-height:1.2;word-break:keep-all;overflow-wrap:anywhere;touch-action:manipulation}
+.pad .keys button.sec,.pad .keys.main button.sec:first-child{background:#0c0c0c;color:var(--cue);border:3px solid var(--cue)}
+.pad .keys button.cue,.pad .keys.main button.cue:first-child{background:#0c0c0c;color:#fff;border:2px solid #ffffff59}
+.pad .keys button.sent,.pad .keys.main button.sent:first-child{background:var(--cue);color:#0c0c0c;border-color:var(--cue);outline:0}
+.pad:not(.editing) form{flex:none}.pad:not(.editing) form button,.pad:not(.editing) form input{min-height:46px;font-size:16px}.pad:not(.editing) form button{padding:0 12px}.pad:not(.editing) form .editbtn{margin:0;width:auto;background:transparent;color:#fff}

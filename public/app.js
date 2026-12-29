@@ -373,25 +373,38 @@ function board(code) {
   const lost = h('div', { className: 'lost', hidden: true }, '연결이 끊겼어요. 다시 연결하는 중…');
   const title = h('h1'), tone = h('b', { className: 'tone' }), parts = h('ol', { className: 'parts' }), after = h('p', { className: 'after' });
   const say = h('div', { className: 'say', role: 'status', 'aria-live': 'assertive' }), when = h('small'), big = h('section', { className: 'big' }, say, when), pad = h('section', { className: 'pad' });
-  app.replaceChildren(h('main', { className: 'sb' + (key ? ' lead' : '') }, lost, h('header', {}, h('div', {}, h('span', { className: 'role' }, key ? '찬양 인도자' : '연주자'), title), tone), parts, big, after, key && pad));
-  async function send(b, el) {
+  app.replaceChildren(h('main', { className: 'sb' + (key ? ' lead' : '') }, lost, h('header', {}, h('div', {}, !key && h('span', { className: 'role' }, '연주자'), title, key && after), tone), !key && parts, !key && big, !key && after, key && pad));
+  // 누르면 그 버튼만 바로 색이 바뀌고 2초 뒤에 돌아온다. 보내지 못했으면 곧바로 되돌리고 알린다
+  let lit = null, litT; const paintLit = () => { for (const b of pad.querySelectorAll('.keys button')) b.classList.toggle('sent', b.dataset.text === lit); };
+  const light = t => { lit = t; clearTimeout(litT); if (t !== null) litT = setTimeout(() => light(null), 2000); paintLit(); };
+  async function send(b, on) {
+    if (on) light(b.text); const fail = m => { if (on && lit === b.text) light(null); toast(m); }, stop = new AbortController(), t = setTimeout(() => stop.abort(), 6000);
     try {
-      const r = await fetch(`/api/rooms/${code}/signal`, { method: 'POST', headers: { 'X-Board-Key': key }, body: JSON.stringify(b) });
-      if (!r.ok) return toast(r.status === 403 ? '이 QR은 더 이상 쓸 수 없어요. 자막 담당에게 새 찬양 인도자 QR을 받아 주세요.' : '자막 담당이 들어온 뒤에 보낼 수 있어요.');
-      navigator.vibrate?.(30); if (el) { el.classList.add('sent'); setTimeout(() => el.classList.remove('sent'), 700); } return true;
-    } catch { toast('보내지 못했어요. 인터넷을 확인해 주세요.'); }
+      const r = await fetch(`/api/rooms/${code}/signal`, { method: 'POST', headers: { 'X-Board-Key': key }, body: JSON.stringify(b), signal: stop.signal });
+      if (!r.ok) return fail(r.status === 403 ? '이 QR은 더 이상 쓸 수 없어요. 자막 담당에게 새 찬양 인도자 QR을 받아 주세요.' : '자막 담당이 들어온 뒤에 보낼 수 있어요.');
+      navigator.vibrate?.(30); return true;
+    } catch { fail('보내지 못했어요. 인터넷을 확인해 주세요.'); } finally { clearTimeout(t); }
   }
+  // 버튼이 남은 화면을 꽉 채우게 칸 수와 글자 크기를 정한다
+  function sizeKeys() {
+    const k = pad.querySelector('.keys'); if (!k) return; const n = k.children.length, W = k.clientWidth, H = k.clientHeight, gap = 8; if (!n || !W) return; let best = 0, cols = 2;
+    for (let c = 2; c <= 7; c++) { const w = (W - gap * (c - 1)) / c, rows = Math.ceil(n / c), q = Math.min(w / 1.7, Math.max(60, (H - gap * (rows - 1)) / rows)); if (w >= 96 && q > best + 1) { best = q; cols = c; } }
+    k.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`; const w = (W - gap * (cols - 1)) / cols - 20, rows = Math.ceil(n / cols), hh = Math.max(60, (H - gap * (rows - 1)) / rows) - 12;
+    for (const b of k.children) { const words = b.dataset.show.split(' '), len = t => [...t].reduce((a, c) => a + (c.charCodeAt(0) > 0x2e7f ? 1 : .6), 0), one = w / len(b.dataset.show), two = Math.min(w / Math.max(...words.map(len)), w * 1.7 / len(b.dataset.show)); b.style.fontSize = Math.max(16, Math.min(44, Math.max(Math.min(one, hh / 1.25), Math.min(two, hh / 2.5)))) * .94 + 'px'; }
+  }
+  if (key) new ResizeObserver(() => sizeKeys()).observe(pad);
   function drawPad(s, p) {
     const k = JSON.stringify([p.song, songs.length, s && s.lyrics, s && s.lines, s && s.pl, s && s.tags]); if (k === padKey) return; padKey = k;
     if (editing) return drawEditor();
-    const ps = partsOf(s), seen = new Set(), b = (text, to, cls) => h('button', { className: cls, onclick: e => send({ text, ...to }, e.currentTarget) }, text);
+    const ps = partsOf(s), seen = new Set(), b = (text, to, cls, show = text) => h('button', { className: cls, 'data-text': text, 'data-show': show, onclick: () => send({ text, ...to }, true) }, show);
+    pad.className = 'pad';
     // 멘트에 구간 이름이 들어 있으면 자막 화면에서 그 구간으로 바로 갈 수 있게 자리를 함께 보낸다
     const where = t => { const f = t.replace(/\s/g, ''); if (/처음부터/.test(f)) return { song: p.song, page: 0 }; if (/다음곡/.test(f)) return p.song + 1 < songs.length ? { song: p.song + 1, page: 0 } : {}; const x = ps.find(q => q.label && f.includes(q.label.replace(/\s/g, ''))); return x ? { song: p.song, page: x.from } : {}; };
     const old = document.getElementById('free'), text = h('input', { id: 'free', maxLength: 40, placeholder: '직접 쓰기', 'aria-label': '직접 쓰는 신호', value: old?.value || '' });
-    pad.replaceChildren(h('div', { className: 'keys' }, ps.filter(q => q.label && !/간주|엔딩|interlude|ending/i.test(q.label) && !seen.has(q.label) && seen.add(q.label)).map(q => b(toward(q.label), { song: p.song, page: q.from }, 'part'))),
-      h('div', { className: 'keys main' }, cues().map(t => b(t, where(t), 'cue'))),
-      h('form', { onsubmit: async e => { e.preventDefault(); const t = text.value.trim(); if (t && await send({ text: t, ...where(t) })) { text.value = ''; if (!cues().includes(t)) toast('보냈어요.', '멘트로 저장', () => saveCues([...cues(), t])); } } }, text, h('button', {}, '보내기'), h('button', { type: 'button', onclick: () => send({ text: '' }) }, '지우기')),
-      h('button', { className: 'editbtn', onclick: () => { editing = true; drawEditor(); } }, '멘트 편집'));
+    const all = [...ps.filter(q => q.label && !/간주|엔딩|interlude|ending/i.test(q.label) && !seen.has(q.label) && seen.add(q.label)).map(q => b(toward(q.label), { song: p.song, page: q.from }, 'sec', q.label)), ...cues().map(t => b(t, where(t), 'cue'))];
+    pad.replaceChildren(h('div', { className: 'keys main' }, all),
+      h('form', { onsubmit: async e => { e.preventDefault(); const t = text.value.trim(); if (t && await send({ text: t, ...where(t) })) { text.value = ''; if (cues().includes(t)) toast('보냈어요.'); else toast('보냈어요.', '멘트로 저장', () => saveCues([...cues(), t])); } } }, text, h('button', {}, '보내기'), h('button', { type: 'button', onclick: async () => { if (await send({ text: '' })) { light(null); toast('신호를 지웠어요.'); } } }, '지우기'), h('button', { type: 'button', className: 'editbtn', onclick: () => { editing = true; drawEditor(); } }, '편집')));
+    sizeKeys(); paintLit();
   }
   // 멘트 편집: 이 기기와 방에 함께 저장된다. 나중에 고친 쪽이 남는다.
   let editing = false;
@@ -405,12 +418,12 @@ function board(code) {
       h('input', { value: t, maxLength: 40, 'aria-label': `${i + 1}번째 멘트`, onchange: e => { const v = e.target.value.trim(); if (v) fix(l => { l[i] = v; }); else e.target.value = t; } }),
       h('button', { className: 'del', 'aria-label': t + ' 삭제', onclick: () => { fix(l => l.splice(i, 1)); toast(`‘${t}’ 멘트를 뺐어요.`, '되돌리기', () => fix(l => l.splice(i, 0, t))); } }, '삭제'),
       h('button', { className: 'grip', 'aria-label': t + ' 순서 바꾸기. 끌거나 위아래 화살표 키를 누르세요', onpointerdown: e => dragRow(e, ul, app.firstChild, ids => saveCues(ids.map(n => list[n]))), onkeydown: e => { const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1; if (to < 0 || to >= list.length) return; e.preventDefault(); fix(l => l.splice(to, 0, l.splice(i, 1)[0])); pad.querySelectorAll('.grip')[to]?.focus(); } }, h('i'), h('i'), h('i')))));
-    pad.replaceChildren(h('div', { className: 'edithead' }, h('b', {}, '멘트 편집'), h('button', { className: 'cue', onclick: () => { document.activeElement?.blur(); editing = false; padKey = ''; draw(); } }, '완료')),
+    pad.className = 'pad editing'; pad.replaceChildren(h('div', { className: 'edithead' }, h('b', {}, '멘트 편집'), h('button', { className: 'cue', onclick: () => { document.activeElement?.blur(); editing = false; padKey = ''; draw(); } }, '완료')),
       h('form', { onsubmit: e => { e.preventDefault(); const v = neu.value.trim(); if (!v) return; if (cues().length >= 40) return toast('멘트는 40개까지 만들 수 있어요.'); fix(l => l.unshift(v)); document.getElementById('newcue')?.focus(); } }, neu, h('button', {}, '추가')), ul,
       h('button', { className: 'editbtn', onclick: () => { const old = cues(); saveCues([...CUES]); toast('기본 멘트로 되돌렸어요.', '취소', () => saveCues(old)); } }, '기본 멘트로 되돌리기'));
   }
   function draw() {
-    if (waiting) { title.textContent = (key ? '찬양 인도자 ' : '싱크보드 ') + code; tone.hidden = true; parts.replaceChildren(); say.textContent = '자막 담당을 기다리고 있어요'; when.textContent = after.textContent = ''; return; }
+    if (waiting) { title.textContent = key ? '자막 담당을 기다리고 있어요' : '싱크보드 ' + code; tone.hidden = true; parts.replaceChildren(); say.textContent = '자막 담당을 기다리고 있어요'; when.textContent = after.textContent = ''; return; }
     const p = clampPos(songs, pos), s = songs[p.song], n = pagesOf(s);
     title.textContent = s ? titleOf(s) : '등록된 곡이 없어요'; tone.hidden = !s?.key; tone.textContent = s?.key ? s.key + ' 키' : '';
     parts.replaceChildren(...partsOf(s).map(q => { const on = !p.title && !p.wait && p.page >= q.from && p.page <= q.to; return h('li', { 'aria-current': on, className: p.page > q.to ? 'past' : '' }, q.label || '가사', on && q.to > q.from ? h('small', {}, ` ${p.page - q.from + 1}/${q.to - q.from + 1}`) : ''); }));
@@ -427,7 +440,7 @@ function board(code) {
     line: ok => lost.hidden = ok, wait: () => { if (!songs.length) { waiting = true; draw(); } },
     state: d => { waiting = false; songs = d.songs; pos = d.pos; useLook({ ...NOLOOK, ...d.look }); padKey = ''; draw(); takeCues(d.look?.cues); }, pos: d => { pos = d; draw(); },
     cues: d => takeCues(d),
-    sig: d => { const isNew = d.text && d.id !== sig?.id; sig = d.text ? { ...d, at: Date.now() - d.ago } : null; if (isNew && d.ago < FRESH) navigator.vibrate?.([120, 60, 120]); tick(); if (isNew && d.ago < FRESH) { say.classList.remove('pop'); void say.offsetWidth; say.classList.add('pop'); } }
+    sig: d => { const isNew = d.text && d.id !== sig?.id; sig = d.text ? { ...d, at: Date.now() - d.ago } : null; if (isNew && d.ago < FRESH && !key) navigator.vibrate?.([120, 60, 120]); tick(); if (isNew && d.ago < FRESH) { say.classList.remove('pop'); void say.offsetWidth; say.classList.add('pop'); } }
   });
 }
 
