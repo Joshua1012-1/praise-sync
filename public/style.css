@@ -385,3 +385,5 @@ body{--foot:0px!important}
 }
 
 .cambox{display:grid;gap:8px}.cambox p,.cambox ol{margin:0}.cambox ol{padding-left:22px;display:grid;gap:4px;font-size:15px}.cambox summary{cursor:pointer;font-weight:600;min-height:36px;align-content:center}
+
+.cambox .tip{display:grid;gap:8px;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:12px}

@@ -99,7 +99,7 @@
 
   // PC에 연결된 카메라. 한 창에서 한 번만 열고 여러 곳에서 나눠 쓴다. 영상은 이 PC 안에서만 쓰이고 밖으로 보내지 않는다.
   const cam = {
-    users: new Set(), stream: null, busy: false, timer: 0, error: '',
+    users: new Set(), main: false, stream: null, busy: false, timer: 0, error: '',
     // 고른 카메라. 브라우저가 번호를 바꿔도 찾을 수 있게 이름도 함께 적어 둔다
     id() { try { return localStorage.getItem('praise.cam') || ''; } catch { return ''; } },
     label() { try { return localStorage.getItem('praise.camname') || ''; } catch { return ''; } },
@@ -115,6 +115,8 @@
         if (d && !got && cam.label()) throw Object.assign(new Error(), { name: 'Missing' });
         cam.stream = await ask(got ? { ...want, deviceId: { exact: got.deviceId } } : want);
         cam.error = ''; const live = cam.stream; live.getVideoTracks()[0].addEventListener('ended', () => { if (cam.stream === live) { cam.restart(); dispatchEvent(new Event('praise-cam')); } });
+        // 사파리는 다른 창이 카메라를 켜면 먼저 켠 창의 영상을 멈출 수 있다. 그때는 회중 화면이 다시 가져온다
+        live.getVideoTracks()[0].addEventListener('mute', e => { if (cam.main) setTimeout(() => { if (cam.stream === live && e.target.muted) cam.restart(); }, 1500); });
       } catch (e) { cam.stream = null; cam.error = e?.name || 'none'; cam.timer = setTimeout(cam.open, 3000); }
       cam.busy = false; if (!cam.users.size) return cam.close(); for (const v of cam.users) cam.show(v); dispatchEvent(new Event('praise-cam'));
     },
@@ -125,8 +127,6 @@
     drop(v) { cam.users.delete(v); v.srcObject = null; if (!cam.users.size) cam.close(); },
     async list() { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { return []; } }
   };
-  // 자막 화면에서 카메라를 바꾸면 같은 PC의 회중 화면도 따라 바꾼다
-  addEventListener('storage', e => { if (e.key === 'praise.cam' && cam.users.size) cam.restart(); });
   // 아이폰처럼 나중에 연결된 카메라도 바로 목록에 나오게 한다
   navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (cam.users.size && !cam.stream) cam.open(); dispatchEvent(new Event('praise-cam')); });
   addEventListener('storage', e => { if (e.key === 'praise.cam' && cam.users.size) cam.restart(); });

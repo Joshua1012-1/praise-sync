@@ -285,7 +285,7 @@ function viewer(code, screen) {
     h('button', { className: 'full', onclick: goFull }, '전체 화면'));
   if (st) root.append(st.el); else root.append(bg.el, lost, h('div', { className: 'meta' }, name, num), box, next, tools);
   if (screen) {
-    document.title = '스크린 ' + code;
+    BG.cam.main = true; document.title = '스크린 ' + code;
     const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
     const hint = h('div', { className: 'hint' }, '스크린으로 쓸 모니터에 이 창을 옮기고, 화면을 두 번 누르면 전체 화면이 됩니다.'); root.append(hint);
     let idle; const awake = () => { root.classList.add('mouse'); clearTimeout(idle); idle = setTimeout(() => root.classList.remove('mouse'), 3500); };
@@ -572,7 +572,7 @@ function leader() {
     const look = Object.fromEntries(['size', 'lh', 'ls', 'pos', 'dim', 'font', 'bg', 'theme', 'noTitle', 'noIntro', 'wait'].map(k => [k, S.look[k]]));
     past.push(JSON.stringify({ ...look, songs: Object.fromEntries(S.songs.map(s => [s.id, [s.bg || '', s.size || 0]])) })); if (past.length > 30) past.shift(); undoBtn.disabled = false;
   }
-  const MAC = /Mac/.test(navigator.platform) && !navigator.maxTouchPoints; let camHelp = false;
+  const MAC = /Mac/.test(navigator.platform) && !navigator.maxTouchPoints; let camHelp = false, CHROMY = /Chrome|Edg|Firefox/.test(navigator.userAgent);
   let onCam = () => {}; addEventListener('praise-cam', () => { if (tab === 'bg') onCam(); });
   // 글자를 쓰거나 막대를 끄는 동안 화면을 새로 만들면 입력이 끊긴다. 그때는 미리보기만 고치고, 손을 뗀 뒤에 새로 그린다
   let paintBg = () => {}, lateBg = false;
@@ -597,7 +597,10 @@ function leader() {
       camBox.replaceChildren(...[err && h('p', { className: 'bad' }, why),
         list.length > 0 && h('label', {}, '사용할 카메라', h('select', { id: 'camera', onchange: e => { const d = list.find(x => x.deviceId === e.target.value); if (d) choose(d); } }, lost && h('option', { value: '', selected: true }, `${BG.cam.label()} (연결 끊김)`), list.map((d, i) => h('option', { value: d.deviceId, selected: !lost && d.deviceId === using }, d.label || `카메라 ${i + 1}`)))),
         phone && phone.deviceId !== using && h('button', { className: 'main', id: 'useiphone', onclick: () => choose(phone) }, '아이폰 카메라로 바꾸기'),
-        MAC && !phone && h('details', { open: camHelp, ontoggle: e => { camHelp = e.target.open; } }, h('summary', {}, '아이폰을 카메라로 쓰려면'), h('ol', {}, ['맥북과 아이폰에 같은 Apple 계정으로 로그인하고, 둘 다 Wi-Fi와 블루투스를 켭니다.', '아이폰에서 설정 → 일반 → AirPlay 및 연속성 → 연속성 카메라를 켭니다.', '아이폰을 잠근 채 가로로 세워 고정합니다. 케이블로 맥북에 꽂으면 더 안정적입니다.', '위 목록에 아이폰이 나오면 고릅니다. 안 나오면 이 화면을 새로고침해 주세요.'].map(t => h('li', {}, t))), h('p', { className: 'mute' }, 'iPhone XR 이후 기종(iOS 16 이상)과 macOS 13 이상에서 됩니다.'))].filter(Boolean));
+        MAC && !phone && CHROMY && h('div', { className: 'tip' }, h('p', {}, h('b', {}, '아이폰 카메라는 사파리에서 열어야 잘 잡힙니다. '), '크롬은 아이폰이 연결돼 있어도 목록에 보여 주지 않는 경우가 있어요. 링크를 복사해 사파리 주소창에 붙여 넣으면 이 방이 곡과 함께 그대로 열립니다.'),
+          h('button', { className: 'main', id: 'tosafari', onclick: () => { const u = `${location.origin}/lead#${S.code}.${S.key}`; navigator.clipboard.writeText(u).then(() => toast('복사했어요. 사파리를 열고 주소창에 붙여 넣으세요.')).catch(() => toast('복사하지 못했어요. 공유 → 다른 사람에게 자막 맡기기에서 복사해 주세요.')); } }, '사파리에서 열 링크 복사')),
+        h('button', { id: 'camagain', onclick: () => { BG.cam.restart(); toast('카메라를 다시 찾고 있어요.'); } }, '카메라 다시 찾기'),
+        MAC && !phone && h('details', { open: camHelp, ontoggle: e => { camHelp = e.target.open; } }, h('summary', {}, '그래도 아이폰이 안 나오면'), h('ol', {}, ['맥에서 FaceTime을 열고 메뉴 막대의 비디오에 아이폰이 있는지 봅니다. 거기에도 없으면 아래를 확인하세요.', '맥북과 아이폰이 같은 Apple 계정인지 확인합니다. 와이파이와 블루투스만 같아서는 안 됩니다.', '아이폰 설정 → 일반 → AirPlay 및 연속성 → 연속성 카메라를 켭니다.', '아이폰의 개인용 핫스팟과 맥의 인터넷 공유, AirPlay, Sidecar를 끕니다.', '케이블로 맥북에 꽂고, 아이폰에서 이 컴퓨터를 신뢰한 뒤 화면을 잠급니다.'].map(t => h('li', {}, t))), h('p', { className: 'mute' }, 'iPhone XR 이후 기종(iOS 16 이상)과 macOS 13 이상에서 됩니다.'))].filter(Boolean));
     };
     onCam = camUi; queueMicrotask(camUi);
     const paint = () => { useLook(S.look); testBg.set(shown, sceneBg(null, wt ? S.look : { ...S.look, bg: shown }, wt)[1]); if (wt) return stg.draw(at, 0, S.look, false, false, 'wait'); const pg = pagesOf(at); at && pg.length ? stg.draw(at, at === S.songs[S.pos.song] ? clampPos(S.songs, S.pos).page : 0, S.look) : stg.draw({ title: '곡 제목', lyrics: '가사가 이렇게\n보여요', lines: 0 }, 0, S.look); };
