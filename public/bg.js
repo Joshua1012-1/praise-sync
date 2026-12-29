@@ -99,7 +99,7 @@
 
   // PC에 연결된 카메라. 한 창에서 한 번만 열고 여러 곳에서 나눠 쓴다. 영상은 이 PC 안에서만 쓰이고 밖으로 보내지 않는다.
   const cam = {
-    users: new Set(), main: false, stream: null, busy: false, timer: 0, error: '',
+    users: new Set(), main: false, failed: 0, stream: null, busy: false, timer: 0, error: '',
     // 고른 카메라. 브라우저가 번호를 바꿔도 찾을 수 있게 이름도 함께 적어 둔다
     id() { try { return localStorage.getItem('praise.cam') || ''; } catch { return ''; } },
     label() { try { return localStorage.getItem('praise.camname') || ''; } catch { return ''; } },
@@ -110,14 +110,21 @@
       if (cam.busy || cam.stream || !cam.users.size) return; cam.busy = true; clearTimeout(cam.timer);
       try {
         const want = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, d = cam.id();
-        const got = d && await cam.find(), ask = v => navigator.mediaDevices.getUserMedia({ audio: false, video: v });
+        const ask = v => navigator.mediaDevices.getUserMedia({ audio: false, video: v }), exact = x => ask({ ...want, deviceId: { exact: x.deviceId } });
+        const named = (await cam.list()).some(x => x.label); let got = d && await cam.find(), st;
         // 고른 카메라가 빠지면 다른 카메라로 바꾸지 않고 기다린다 (노트북 카메라가 갑자기 회중 화면에 나오지 않게)
-        if (d && !got && cam.label()) throw Object.assign(new Error(), { name: 'Missing' });
-        cam.stream = await ask(got ? { ...want, deviceId: { exact: got.deviceId } } : want);
+        const gone = () => Object.assign(new Error(), { name: 'Missing' });
+        if (d && !got && named && cam.label()) throw gone();
+        if (got || !d || named) st = await (got ? exact(got) : ask(want));
+        else { // 사파리는 한 번 허용하기 전에는 카메라 목록을 감춘다. 먼저 허용을 받고 나서 고른 카메라를 찾는다
+          st = await ask({ ...want, deviceId: { ideal: d } }); got = await cam.find();
+          if (!got ? cam.label() : st.getVideoTracks()[0].getSettings().deviceId !== got.deviceId) { st.getTracks().forEach(t => t.stop()); if (!got) throw gone(); st = await exact(got); }
+        }
+        cam.stream = st;
         cam.error = ''; const live = cam.stream; live.getVideoTracks()[0].addEventListener('ended', () => { if (cam.stream === live) { cam.restart(); dispatchEvent(new Event('praise-cam')); } });
         // 사파리는 다른 창이 카메라를 켜면 먼저 켠 창의 영상을 멈출 수 있다. 그때는 회중 화면이 다시 가져온다
         live.getVideoTracks()[0].addEventListener('mute', e => { if (cam.main) setTimeout(() => { if (cam.stream === live && e.target.muted) cam.restart(); }, 1500); });
-      } catch (e) { cam.stream = null; cam.error = e?.name || 'none'; cam.timer = setTimeout(cam.open, 3000); }
+      } catch (e) { cam.stream = null; cam.error = e?.name || 'none'; cam.failed = Date.now(); clearTimeout(cam.timer); if (cam.error !== 'NotAllowedError') cam.timer = setTimeout(cam.open, 5000); } // 거절했으면 계속 묻지 않는다
       cam.busy = false; if (!cam.users.size) return cam.close(); for (const v of cam.users) cam.show(v); dispatchEvent(new Event('praise-cam'));
     },
     show(v) { if (v.srcObject !== cam.stream) v.srcObject = cam.stream; v.style.visibility = cam.stream ? '' : 'hidden'; if (cam.stream) v.play().catch(() => {}); },
@@ -128,7 +135,7 @@
     async list() { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { return []; } }
   };
   // 아이폰처럼 나중에 연결된 카메라도 바로 목록에 나오게 한다
-  navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (cam.users.size && !cam.stream) cam.open(); dispatchEvent(new Event('praise-cam')); });
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (cam.users.size && !cam.stream && cam.error === 'Missing') cam.open(); dispatchEvent(new Event('praise-cam')); });
   addEventListener('storage', e => { if (e.key === 'praise.cam' && cam.users.size) cam.restart(); });
 
   // 배경 한 겹. set(id, 어둡기%)으로 바꾼다.

@@ -594,6 +594,8 @@ function leader() {
       const using = BG.cam.using() || BG.cam.id(), phone = all.find(d => /iphone|아이폰/i.test(d.label) && !/desk|데스크/i.test(d.label)), choose = d => { BG.cam.pick(d.deviceId, d.label); };
       const why = { NotAllowedError: '카메라 사용이 막혀 있어요. 주소창 왼쪽 아이콘에서 카메라를 허용해 주세요.', NotReadableError: '다른 프로그램이 카메라를 쓰고 있어요. 그 프로그램을 닫아 주세요.', Missing: `‘${BG.cam.label()}’ 연결이 끊겼어요. 다시 연결되면 자동으로 나옵니다.` }[err] || '연결된 카메라를 찾지 못했어요.';
       const list = all.filter(d => d.deviceId), lost = err === 'Missing';
+      // 달라진 것이 없으면 다시 그리지 않는다 (목록을 고르거나 버튼을 누르는 중에 바뀌면 눌리지 않는다)
+      const sig = JSON.stringify([err, using, BG.cam.label(), all.map(d => [d.deviceId, d.label])]); if (camBox.dataset.sig === sig) return; camBox.dataset.sig = sig;
       camBox.replaceChildren(...[err && h('p', { className: 'bad' }, why),
         list.length > 0 && h('label', {}, '사용할 카메라', h('select', { id: 'camera', onchange: e => { const d = list.find(x => x.deviceId === e.target.value); if (d) choose(d); } }, lost && h('option', { value: '', selected: true }, `${BG.cam.label()} (연결 끊김)`), list.map((d, i) => h('option', { value: d.deviceId, selected: !lost && d.deviceId === using }, d.label || `카메라 ${i + 1}`)))),
         phone && phone.deviceId !== using && h('button', { className: 'main', id: 'useiphone', onclick: () => choose(phone) }, '아이폰 카메라로 바꾸기'),
