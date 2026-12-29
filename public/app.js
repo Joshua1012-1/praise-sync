@@ -581,7 +581,7 @@ function leader() {
     lateBg = false;
     const wt = scope === 'wait', w = S.look.wait; if (!wt && scope !== 'all' && !S.songs.some(s => s.id === scope)) scope = 'all';
     useLook(S.look);
-    const y = body.scrollTop, song = S.songs.find(s => s.id === scope), at = song || S.songs[clampPos(S.songs, S.pos).song], shown = wt ? sceneBg(at, S.look, true)[0] : song ? bgOf(song, S.look) : S.look.bg, own = wt ? w.bg : song ? song.bg || '' : S.look.bg, stg = stage(testBg);
+    const y = body.scrollTop, y2 = body.querySelector('.bgs>.fields')?.scrollTop || 0, song = S.songs.find(s => s.id === scope), at = song || S.songs[clampPos(S.songs, S.pos).song], shown = wt ? sceneBg(at, S.look, true)[0] : song ? bgOf(song, S.look) : S.look.bg, own = wt ? w.bg : song ? song.bg || '' : S.look.bg, stg = stage(testBg);
     const card = (id, name, pic) => h('button', { className: 'bgc', 'aria-pressed': own === id, onclick: () => setBg(id) }, pic, h('span', {}, name));
     const file = h('input', { type: 'file', id: 'pic', accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true, hidden: true, onchange: e => { const a = [...e.target.files]; e.target.value = ''; addPics(a); } });
     const all = Object.entries(BG.presets), sets = m => all.filter(([, p]) => !!p.move === m).map(([id, p]) => card(id, p.name, BG.thumb(id)));
@@ -596,8 +596,8 @@ function leader() {
     const setWait = k => e => { mark('w' + k); S.look.wait = { ...S.look.wait, [k]: e.target.value }; paint(); changed(300); };
     const slide = (k, name, min, max, step, show) => { const out = h('output', {}, show(S.look[k])); return h('label', {}, h('span', { className: 'lab' }, name, out), h('input', { type: 'range', id: 'r-' + k, min, max, step, value: S.look[k], oninput: e => { mark(k); S.look[k] = +e.target.value; out.textContent = show(S.look[k]); paint(); changed(150); } })); };
     const sizeDial = () => {
-      const now = () => song?.size || S.look.size, out = h('output', {}, now() + '%'), back = song && h('button', { className: 'same', hidden: !song.size, onclick: () => { mark(); song.size = 0; twins(song); changed(); drawBg(); } }, '모든 곡과 같게');
-      return h('div', { className: 'sizedial' }, h('label', {}, h('span', { className: 'lab' }, song ? '글자 크기 (이 곡만)' : '글자 크기', out), h('input', { type: 'range', id: 'r-size', min: 40, max: 160, step: 5, value: now(), oninput: e => { mark('size' + scope); const v = +e.target.value; if (song) { song.size = v; twins(song); back.hidden = false; } else S.look.size = v; out.textContent = v + '%'; paint(); changed(150); } })), back);
+      const now = () => song?.size || S.look.size, out = h('output', {}, now() + '%');
+      return h('div', { className: 'sizedial' }, h('label', {}, h('span', { className: 'lab' }, song ? '글자 크기 (이 곡만)' : '글자 크기', out), h('input', { type: 'range', id: 'r-size', min: 40, max: 160, step: 5, value: now(), oninput: e => { mark('size' + scope); const v = +e.target.value; if (song) { song.size = v; twins(song); } else S.look.size = v; out.textContent = v + '%'; paint(); changed(150); } })));
     };
     const NAMES = { t: '위', m: '가운데', b: '아래', l: '왼쪽', c: '중앙', r: '오른쪽' };
     const spots = h('div', { className: 'spots', role: 'group', 'aria-label': '가사 위치' }, ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'].map(q => h('button', { 'aria-label': NAMES[q[0]] + ' ' + NAMES[q[1]], 'aria-pressed': S.look.pos === q, onclick: e => { mark(); S.look.pos = q; for (const c of spots.children) c.setAttribute('aria-pressed', c === e.currentTarget); paint(); changed(); } }, h('i'), h('i'))));
@@ -614,7 +614,7 @@ function leader() {
         song && h('p', { className: 'mute' }, '글자 크기와 배경은 이 곡에만, 나머지는 모든 곡에 적용됩니다.'),
         h('div', { className: 'dials' }, sizeDial(), slide('lh', '줄 간격', 100, 220, 5, v => (v / 100).toFixed(2)), slide('ls', '자간', -8, 30, 1, v => (v > 0 ? '+' : '') + v),
           h('label', {}, h('span', { className: 'lab' }, '배경 어둡게'), dim)),
-        h('div', { className: 'place' }, spots, h('div', { className: 'backs' }, undoBtn, h('button', { onclick: () => { mark(); if (song) { song.size = 0; twins(song); changed(); drawBg(); return toast('이 곡의 글자 크기를 모든 곡과 같게 했어요.'); } for (const k of ['size', 'lh', 'ls', 'pos']) S.look[k] = NOLOOK[k]; changed(); drawBg(); toast('글자 크기, 간격, 위치를 처음 값으로 돌렸어요.'); } }, '처음 값으로'))),
+        h('div', { className: 'place' }, spots, h('div', { className: 'backs' }, undoBtn, h('button', { onclick: () => { mark(); if (song) { song.size = 0; twins(song); changed(); drawBg(); return toast('이 곡의 글자 크기를 모든 곡과 같게 했어요.'); } for (const k of ['size', 'lh', 'ls', 'pos']) S.look[k] = NOLOOK[k]; changed(); drawBg(); toast('글자 크기, 간격, 위치를 처음 값으로 돌렸어요.'); } }, song ? '크기 모든 곡과 같게' : '처음 값으로'))),
         h('label', { className: 'chk' }, h('input', { type: 'checkbox', id: 'showtitle', checked: !S.look.noTitle, onchange: e => { mark(); S.look.noTitle = !e.target.checked; paint(); changed(); } }), '가사 위에 곡 제목 작게 표시'),
         h('label', { className: 'chk' }, h('input', { type: 'checkbox', id: 'intro', checked: !S.look.noIntro, onchange: e => { mark(); S.look.noIntro = !e.target.checked; useLook(S.look); changed(); } }), '곡을 시작할 때 제목 화면 먼저 보이기')])),
       h('section', { className: 'fields' },
@@ -626,8 +626,8 @@ function leader() {
           h('p', { className: 'mute' }, 'GIF는 8MB까지. 카메라는 프로젝터가 연결된 PC의 것을 쓰고, 영상은 회중 화면에만 나옵니다.')),
         h('div', {}, h('h3', {}, '가사 글씨체'), h('div', { className: 'fonts' }, Object.entries(FONTS).map(([id, f]) => { loadFont(id); return h('button', { 'aria-pressed': (S.look.font || '') === id, onclick: () => { mark(); S.look.font = id; changed(); drawBg(); } }, h('span', { style: `font-family:${fontCss(id)};font-weight:${f[2]}` }, '주를 찬양해'), h('small', {}, f[0])); }))),
         h('div', {}, h('h3', {}, '앱 색상'), h('p', { className: 'mute' }, '자막, 싱어, 연주자, 찬양 인도자 화면의 색이 함께 바뀝니다.'), h('div', { className: 'themes' }, Object.entries(THEMES).map(([id, t]) => h('button', { 'aria-pressed': (S.look.theme || '') === id, onclick: () => { mark(); S.look.theme = id; changed(); drawBg(); } }, h('i', { style: `background:linear-gradient(90deg,${t[1]} 0 45%,${t[2]} 45% 75%,${t[3]} 75%)` }), t[0])))))));
-    paintBg = paint; paint();
-    body.scrollTop = y;
+    paintBg = paint; paint(); requestAnimationFrame(() => stg.el.isConnected && paint());
+    body.scrollTop = y; body.querySelector('.bgs>.fields').scrollTop = y2;
   }
   addEventListener('dragover', e => { if (tab === 'bg') e.preventDefault(); });
   addEventListener('drop', e => { if (tab === 'bg') { e.preventDefault(); addPics([...e.dataTransfer.files].filter(f => f.type.startsWith('image/'))); } });
