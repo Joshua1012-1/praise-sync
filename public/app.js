@@ -679,11 +679,12 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
   const V = {};
   {
     const e = (k, tag, p, ...kids) => V[k] = h(tag, p, ...kids);
-    e('chips', 'div', { className: 'chips' }); V.now = stage(liveBg); V.nx = stage(null); e('hid', 'div', { className: 'hid' }, '가사 숨김'); V.now.el.append(V.hid); e('name', 'span'); e('num', 'span'); e('next', 'div', { className: 'nextup' }); e('nmeta', 'div', { className: 'meta' }); e('pages', 'div', { className: 'pages' });
-    e('root', 'div', { className: 'live' }, V.chips,
-      h('section', { className: 'now', 'aria-label': '지금 보이는 가사' }, V.now.el, h('div', { className: 'meta' }, V.name, V.num), V.next),
-      h('section', { className: 'then' }, h('div', { className: 'nx' }, V.nmeta, V.nx.el), info),
-      h('section', { className: 'jump' }, h('h3', {}, '누르면 바로 이동'), V.pages));
+    e('chips', 'div', { className: 'chips' }); V.now = stage(liveBg); V.nx = stage(null); e('hid', 'div', { className: 'hid' }, '가사 숨김'); V.now.el.append(V.hid); e('name', 'span'); e('num', 'span'); e('nmeta', 'div', { className: 'meta' }); e('pages', 'div', { className: 'pages' });
+    e('ntext', 'span', { className: 'ntext' });
+    e('root', 'div', { className: 'live' },
+      h('section', { className: 'now', 'aria-label': '지금 보이는 가사' }, V.now.el, h('div', { className: 'meta' }, V.name, V.num),
+        h('div', { className: 'under' }, h('div', { className: 'nx' }, V.nx.el, h('div', {}, V.nmeta, V.ntext)), info)),
+      h('section', { className: 'jump', 'aria-label': '누르면 바로 이동' }, V.chips, V.pages));
     e('back', 'button', { onclick: () => move(-1) }, '이전'); e('hide', 'button', { onclick: () => go({ ...S.pos, blank: !S.pos.blank }) }); e('fwd', 'button', { className: 'main', onclick: () => move(1) }, '다음');
     foot.replaceChildren(V.back, V.hide, V.fwd);
   }
@@ -701,14 +702,17 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
     const cs = JSON.stringify(S.songs.map(x => [x.title, x.key]));
     if (cs !== chipSig) { chipSig = cs; V.chips.replaceChildren(...S.songs.map((x, i) => h('button', { onclick: () => go({ song: i, page: 0, blank: false }) }, titleOf(x), x.key && h('small', {}, ` ${x.key}`)))); }
     if (pages !== pageRef || pageSong !== p.song) {
-      pageRef = pages; pageSong = p.song;
+      pageRef = pages; if (pageSong !== p.song) V.pages.scrollTop = 0; pageSong = p.song;
       V.pages.replaceChildren(...pages.map((g, i) => h('button', { className: 'pg', onclick: () => go({ song: S.pos.song, page: i, blank: false }) }, h('i', {}, h('span', {}, g.label), h('span', {}, String(i + 1))), ...g.lines.map(l => h('div', {}, l)))));
     }
     mark(V.chips, p.song); mark(V.pages, p.blank ? -1 : p.page);
-    V.name.textContent = titleOf(s) + (s.key ? ` (${s.key})` : ''); V.num.textContent = pages.length ? [pages[p.page].label, `${p.page + 1}/${pages.length}`].filter(Boolean).join('  ') : ''; V.next.textContent = nextText(S.songs, p);
+    V.name.textContent = titleOf(s) + (s.key ? ` (${s.key})` : ''); V.num.textContent = pages.length ? [pages[p.page].label, `${p.page + 1}/${pages.length}`].filter(Boolean).join('  ') : '';
     V.nmeta.textContent = nx ? (nx.song !== p.song ? '다음 곡: ' + titleOf(S.songs[nx.song]) : ['다음', pages[nx.page].label].filter(Boolean).join(': ')) : '마지막 페이지';
+    const ng = nx && pagesOf(S.songs[nx.song])[nx.page]; V.ntext.textContent = ng ? ng.lines.join(' / ') : '';
     liveBg.set(bgOf(s, S.look), S.look.dim);
     const c = V.chips.children[p.song], left = V.chips.scrollLeft; if (c.offsetLeft < left || c.offsetLeft + c.offsetWidth > left + V.chips.clientWidth) V.chips.scrollLeft = c.offsetLeft - 20;
+    // 지금 페이지가 목록 밖에 있으면 목록만 움직인다
+    const cur = V.pages.children[p.page]; if (cur) { const a = V.pages.getBoundingClientRect(), b = cur.getBoundingClientRect(); if (b.top < a.top + 4) V.pages.scrollTop += b.top - a.top - 8; else if (b.bottom > a.bottom - 4) V.pages.scrollTop += Math.min(b.bottom - a.bottom + 8, b.top - a.top - 8); }
     V.now.draw(s, p.page, S.look, p.blank); V.hid.hidden = !p.blank;
     if (V.nx.el.clientWidth) V.nx.draw(nx && S.songs[nx.song], nx?.page, S.look);
     drawInfo();
