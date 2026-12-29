@@ -21,7 +21,7 @@ const cast = (code, ev, data, roles) => { for (const s of streams.get(code) || [
 const boardKey = key => crypto.createHash('sha256').update(key + ':board').digest('hex').slice(0, 20); // 인도자가 신호를 보낼 때 쓰는 키
 const camKey = key => crypto.createHash('sha256').update(key + ':cam').digest('hex').slice(0, 20); // 카메라 영상을 보내거나 받을 때 쓰는 키
 const MAX_PEERS = 8;
-function peersOut(r) { const a = [...r.peers].map(([id, p]) => ({ id, ...p })); const d = { cams: a.filter(p => p.kind === 'cam').sort((x, y) => x.n - y.n).map(p => ({ id: p.id, n: p.n, name: p.name })), eyes: a.filter(p => p.kind === 'eye').map(p => ({ id: p.id, low: p.low })), air: r.pos.air }; for (const p of r.peers.values()) send(p.res, 'peers', d); }
+function peersOut(r) { const a = [...r.peers].map(([id, p]) => ({ id, ...p })); const d = { cams: a.filter(p => p.kind === 'cam').sort((x, y) => x.n - y.n).map(p => ({ id: p.id, n: p.n, name: p.name, still: p.still })), eyes: a.filter(p => p.kind === 'eye').map(p => ({ id: p.id, low: p.low })), air: r.pos.air }; for (const p of r.peers.values()) send(p.res, 'peers', d); }
 const sigOut = r => r.sig ? { ...r.sig, at: undefined, ago: Date.now() - r.sig.at } : { text: '' };
 const count = code => { const a = [...(streams.get(code) || [])]; return { n: a.filter(s => s.role === 'view').length, screens: a.filter(s => s.role === 'screen').length, boards: a.filter(s => s.role === 'board').length }; };
 const dropImg = (r, id) => { const i = r.imgs.get(id); if (i) { imgTotal -= i.data.length; r.imgs.delete(id); } };
@@ -132,7 +132,7 @@ async function handle(req, res) {
     let n = r.camNo.get(id) || Math.min(MAX_PEERS, int(+q.get('n'))); // 서버가 재시작돼도 쓰던 번호를 그대로 쓴다
     if (kind === 'cam') { const used = new Set([...r.peers].filter(([i, x]) => i !== id && x.kind === 'cam').map(([, x]) => x.n)); if (!n || used.has(n)) { n = 1; while (used.has(n)) n++; } if (r.camNo.size > 200) r.camNo.clear(); r.camNo.set(id, n); }
     res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
-    const me = { res, kind, n, name: str(q.get('name'), 20).trim(), low: q.get('low') === '1' }; r.peers.set(id, me); old?.res.end(); r.touched = Date.now(); peersOut(r);
+    const me = { res, kind, n, name: str(q.get('name'), 20).trim(), low: q.get('low') === '1', still: q.get('still') === '1' }; r.peers.set(id, me); old?.res.end(); r.touched = Date.now(); peersOut(r);
     req.on('close', () => { if (r.peers.get(id) === me) { r.peers.delete(id); peersOut(r); } });
     return;
   }

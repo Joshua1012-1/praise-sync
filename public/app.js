@@ -864,6 +864,17 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
   function airNum(n) { if (!n) return setAir(''); const c = RTC.cams().find(x => x.n === n); if (c) setAir('p:' + c.id); else if (n === 9 && PC) setAir('cam'); else toast(`${n}번 카메라는 연결돼 있지 않아요.`); }
   const tiles = new Map(), mixBtn = h('button', { onclick: () => { S.cut = !S.cut; keep(); relay(); wantPos = true; S.dirty = true; push(); drawCams(); } }), airDim = h('input', { type: 'range', id: 'airdim', min: 0, max: 80, step: 5, 'aria-label': '카메라 어둡게', oninput: e => { S.look.airDim = +e.target.value; changed(200); drawLive(); } });
   const camRow = h('div', { className: 'camrow' }); V.cams.append(h('div', { className: 'camhead' }, h('b', {}, '배경 전환'), mixBtn, h('label', {}, '어둡게', airDim), null), camRow);
+  // 맥이나 PC에 떠 있는 창(QuickTime에 띄운 아이폰 화면 등)을 카메라 하나로 가져온다
+  const canWin = PC && !!navigator.mediaDevices?.getDisplayMedia; let winNo = 0;
+  async function addWin() {
+    let st; try { await camLink(); } catch { return toast('서버에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.'); }
+    try { st = await navigator.mediaDevices.getDisplayMedia({ audio: false, video: { frameRate: { ideal: 30 }, width: { ideal: 1920 }, height: { ideal: 1080 } }, selfBrowserSurface: 'exclude' }); }
+    catch (e) { return toast(e?.name === 'NotAllowedError' ? '창을 고르지 않았어요. 창 목록이 안 나왔다면 맥의 시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 녹음에서 이 브라우저를 켜 주세요.' : '이 브라우저에서는 창을 가져올 수 없어요.'); }
+    const t = st.getVideoTracks()[0], nm = `창 ${++winNo}`; try { t.contentHint = 'motion'; } catch {}
+    const nop = () => {}, out = RTC.sender(S.code, S.ckey, RTC.rid(), () => nm, { line: nop, fail: s => { if (s === 503) { t.stop(); out.stop(); toast('카메라는 8대까지 연결할 수 있어요.'); } }, me: nop, links: nop }, true);
+    out.use(t); t.addEventListener('ended', () => { out.stop(); toast(`${nm} 가져오기를 멈췄어요.`); });
+  }
+  const addWinBtn = h('button', { className: 'tile add', id: 'addwin', onclick: () => addWin() }, '+ 화면 창', h('br'), '가져오기');
   const addCam = h('button', { className: 'tile add', onclick: () => { kind = 'cam'; share(); } }, '+ 휴대폰', h('br'), '카메라 연결');
   function drawCams() {
     const all = RTC.cams(), a = S.air || ''; V.cams.hidden = false;
@@ -879,7 +890,7 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
     });
     // 원래 배경 칸에는 지금 곡의 배경을 작게 보여 준다
     const b0 = bgOf(S.songs[clampPos(S.songs, S.pos).song], S.look), t0 = tiles.get('').v; if (t0.dataset.bg !== b0) { t0.dataset.bg = b0; t0.replaceChildren(...(BG.isImg(b0) ? [h('img', { src: urlOf(b0), alt: '' })] : BG.presets[b0] ? [BG.thumb(b0)] : [])); }
-    if (camRow.lastChild !== addCam) camRow.append(addCam);
+    { const end = canWin ? addWinBtn : addCam; if (camRow.lastChild !== end) camRow.append(addCam, ...(canWin ? [addWinBtn] : [])); }
     mixBtn.textContent = S.cut ? '전환: 바로' : '전환: 부드럽게'; if (document.activeElement !== airDim) airDim.value = S.look.airDim ?? 25;
   }
   let was = new Set();
@@ -975,6 +986,7 @@ const key = t => PC ? ` (${t})` : '';
       h('div', { className: 'board', 'aria-label': '방 번호 ' + S.code }, [...S.code].map(c => h('b', {}, c))), h('div', { className: 'url' }, kind === 'cam' ? '카메라로 쓸 휴대폰마다 이 QR을 찍으세요. 맥과 같은 와이파이여야 하고, 8대까지 연결됩니다.' : kind === 'cue' ? '찬양 인도자에게만 보여 주세요. 이 QR로 들어온 사람은 신호를 보낼 수 있습니다.' : url),
       h('div', { className: 'btns' }, h('button', { className: 'rose', onclick: () => { dlg.close(); copy(url, `${KIND[kind][0]}용 링크를 복사했어요.`); } }, `${KIND[kind][0]}용 링크 복사`),
         h('button', { className: 'bare', onclick: () => dlg.close() }, '닫기')),
+      kind === 'cam' && canWin && h('details', {}, h('summary', {}, '다른 카메라 앱을 쓰려면'), h('p', {}, '아이폰 화면을 맥에 띄운 뒤 그 창을 가져옵니다.'), h('ol', {}, ['아이폰을 케이블로 맥에 꽂고 이 컴퓨터를 신뢰합니다.', '맥에서 QuickTime Player를 열고 파일 → 새로운 동영상 녹화를 누릅니다.', '녹화 버튼 옆 화살표에서 화면(또는 카메라)을 아이폰으로 고릅니다. 녹화는 누르지 않아도 됩니다.', '아이폰에서 카메라 앱을 열고 가로로 눕힙니다. 버튼을 숨길 수 있는 앱이면 숨깁니다.', '아래 버튼을 누르고 QuickTime 창을 고릅니다.'].map(t => h('li', {}, t))), h('button', { onclick: () => { dlg.close(); addWin(); } }, '화면 창 가져오기')),
       h('details', {}, h('summary', {}, 'PC에서 넘기기'), pinBox),
       h('details', {}, h('summary', {}, '빔프로젝터에 띄우기'), h('p', {}, '프로젝터가 연결된 PC에서 아래 주소를 열면 가사와 배경만 나옵니다.'), h('p', { className: 'url' }, root + '/screen'), h('button', { onclick: () => { dlg.close(); copy(root + '/screen' + (S.ckey ? '#' + S.ckey : ''), '스크린 주소를 복사했어요.'); } }, '스크린 주소 복사')),
       h('details', {}, h('summary', {}, '다른 사람에게 자막 맡기기'), h('p', {}, '이 링크를 가진 사람은 가사를 넘기고 고칠 수 있어요. 함께 진행할 사람에게만 보내세요.'), h('button', { onclick: () => { dlg.close(); copy(lead, '자막용 링크를 복사했어요.'); } }, '자막용 링크 복사'))));

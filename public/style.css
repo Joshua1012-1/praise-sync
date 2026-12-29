@@ -414,3 +414,5 @@ body{--foot:0px!important}
 
 .tile .ph img,.tile .ph canvas{width:100%;height:100%;object-fit:cover;display:block}
 @media(max-width:699px) and (orientation:portrait){.camhead,.live .lname{display:none}.tile{width:84px}.live .jump{gap:4px!important}.live .chips button{min-height:36px}}
+
+.sharedlg ol{text-align:left;margin:0 0 10px;padding-left:22px;display:grid;gap:6px;font-size:15px}

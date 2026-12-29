@@ -51,7 +51,9 @@
   setInterval(async () => {
     for (const [id, o] of got) try {
       let n = 0; for (const s of (await o.pc.getStats()).values()) if (s.type === 'inbound-rtp') n = s.packetsReceived || 0;
-      o.idle = n === o.n ? (o.idle || 0) + 1 : 0; o.n = n; const stale = o.idle >= (list.some(c => c.id === id) ? 3 : 2); if (stale !== !!o.stale) { o.stale = stale; changed(); }
+      o.idle = n === o.n ? (o.idle || 0) + 1 : 0; o.n = n; const c = list.find(x => x.id === id); if (c) o.still = c.still;
+      const stale = c && o.still ? false : o.idle >= (c ? 3 : 2); // 맥 창은 화면이 안 바뀌면 원래 잠잠하다
+      if (stale !== !!o.stale) { o.stale = stale; changed(); }
     } catch {}
   }, 1000);
   const alive = id => { const o = got.get(id); return o && !o.stale ? o : null; };
@@ -59,15 +61,15 @@
   const cams = () => { const seen = new Set(list.map(c => c.id)); return [...list, ...[...got.keys()].filter(id => !seen.has(id) && alive(id)).map(id => ({ id, n: 0, name: '' }))].map(c => ({ ...c, live: !!alive(c.id) })); };
 
   /* 보내는 쪽: 휴대폰 */
-  function sender(code, key, id, name, on) {
-    const out = new Map(); let track = null, eyes = [], ln, no = +(sessionStorage.getItem('praise.camno') || 0);
+  function sender(code, key, id, name, on, still) {
+    const out = new Map(); let track = null, eyes = [], ln, no = +(sessionStorage.getItem('praise.camno.' + id) || 0);
     let air = false, stat = null;
     // 방송 중인 카메라에 와이파이를 몰아주고, 나머지는 줄인다. 해상도는 지키고 필요하면 프레임을 줄인다
     const plan = low => { const h = track?.getSettings().height || 1080, w = track?.getSettings().width || 1920, side = Math.min(h, w); return low ? (air ? { scaleResolutionDownBy: Math.max(1, side / 720), maxBitrate: 3e6, maxFramerate: 30 } : { scaleResolutionDownBy: Math.max(1, side / 270), maxBitrate: 5e5, maxFramerate: 15 }) : { scaleResolutionDownBy: 1, maxBitrate: air ? 12e6 : 5e6, maxFramerate: 30 }; };
     async function tune(o) { try { const p = o.tx.getParameters(); if (!p.encodings?.length) return; Object.assign(p.encodings[0], plan(o.low)); p.degradationPreference = 'maintain-resolution'; await o.tx.setParameters(p); } catch { try { const p = o.tx.getParameters(); Object.assign(p.encodings[0], plan(o.low)); await o.tx.setParameters(p); } catch {} } }
     const tuneAll = () => { for (const o of out.values()) if (o.pc.connectionState === 'connected') tune(o); };
     // 회중 화면으로 실제 나가는 화질을 잰다
-    setInterval(async () => {
+    const meter = setInterval(async () => {
       const o = [...out.values()].filter(x => x.pc.connectionState === 'connected').sort((a, b) => a.low - b.low)[0]; if (!o) { if (stat) { stat = null; on.quality?.(null); } return; }
       try { for (const s of (await o.pc.getStats()).values()) if (s.type === 'outbound-rtp') { const dt = (s.timestamp - (o.t || 0)) / 1000, mb = o.t ? (s.bytesSent - o.b) * 8 / dt / 1e6 : 0; o.t = s.timestamp; o.b = s.bytesSent; if (mb) on.quality?.(stat = { w: s.frameWidth, h: s.frameHeight, fps: Math.round(s.framesPerSecond || 0), mb, why: s.qualityLimitationReason || '', low: o.low }); } } catch {}
     }, 2000);
@@ -81,13 +83,13 @@
       await pc.setLocalDescription(await pc.createOffer()); await gathered(pc); if (out.get(e.id) === o) ln.post({ from: id, to: e.id, data: { offer: pc.localDescription.sdp, sid } });
     }
     const dial = () => { for (const e of eyes) call(e).catch(() => {}); };
-    ln = line(code, key, () => ({ peer: id, kind: 'cam', name: name(), n: no }), {
+    ln = line(code, key, () => ({ peer: id, kind: 'cam', name: name(), n: no, still: still ? 1 : 0 }), {
       up: () => on.line(true), down: () => on.line(false), fail: s => on.fail(s),
-      peers: d => { eyes = d.eyes; const mine = d.cams.find(c => c.id === id); if (mine) { no = mine.n; try { sessionStorage.setItem('praise.camno', no); } catch {} } on.me(mine, d.air === 'p:' + id); if (air !== (d.air === 'p:' + id)) { air = !air; tuneAll(); } dial(); tell(); },
+      peers: d => { eyes = d.eyes; const mine = d.cams.find(c => c.id === id); if (mine) { no = mine.n; try { sessionStorage.setItem('praise.camno.' + id, no); } catch {} } on.me(mine, d.air === 'p:' + id); if (air !== (d.air === 'p:' + id)) { air = !air; tuneAll(); } dial(); tell(); },
       rtc: ({ from, data }) => { const o = out.get(from); if (o && data?.answer && data.sid === o.sid && o.pc.signalingState === 'have-local-offer') o.pc.setRemoteDescription({ type: 'answer', sdp: data.answer }).catch(() => {}); }
     });
     addEventListener('pagehide', () => { for (const o of out.values()) o.pc.close(); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-    return { use(t) { track = t; for (const o of out.values()) o.tx.replaceTrack(t).then(() => tune(o)).catch(() => {}); dial(); }, rename: () => ln.post({ from: id, name: name() }), stop() { ln.close(); for (const o of out.values()) o.pc.close(); out.clear(); } };
+    return { use(t) { track = t; for (const o of out.values()) o.tx.replaceTrack(t).then(() => tune(o)).catch(() => {}); dial(); }, rename: () => ln.post({ from: id, name: name() }), stop() { track = null; clearInterval(meter); ln.close(); for (const o of out.values()) o.pc.close(); out.clear(); } };
   }
   window.RTC = { eye, cams, sender, rid, get on() { return !!eyeLine; }, stream: id => alive(id)?.stream || null, can: !!window.RTCPeerConnection };
 })();
