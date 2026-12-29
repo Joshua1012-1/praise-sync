@@ -349,3 +349,12 @@ body{--foot:0px!important}
 @media(min-width:700px){.bgs{grid-template-columns:minmax(290px,36%) 1fr;gap:20px}.bgs .now{--nh:calc(100dvh - var(--top) - var(--sig) - 330px);justify-self:stretch}}
 .lb>.tabs{align-self:stretch;background:var(--soft)}.lb>.tabs button{flex:1;color:var(--ink)}.lb>.tabs button[aria-pressed=true]{background:var(--violet);color:#fff}
 #toast{bottom:max(20px,env(safe-area-inset-bottom))}
+
+/* 진행: 같은 구간끼리 묶기 */
+.live .pages{display:flex;flex-direction:column;gap:10px}
+.part{flex:none;display:grid;grid-template-columns:98px minmax(0,1fr);border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--soft)}.part.plain{grid-template-columns:minmax(0,1fr)}
+.part h3{display:grid;place-items:center;padding:6px 4px;text-align:center;font-size:17px;line-height:1.25;color:var(--violet);border-right:1px solid var(--line)}
+.part.on{border-color:var(--violet);box-shadow:0 0 0 1px var(--violet)}.part.on h3{background:var(--violet);color:#fff}
+.part .set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px;align-content:start}
+.part .pg{position:relative;min-height:60px}.part .pg i{position:absolute;right:10px;top:6px}.part .pg>div:first-of-type{padding-right:24px}
+@media(max-width:699px){.part{grid-template-columns:minmax(0,1fr)}.part h3{place-items:center start;border-right:0;border-bottom:1px solid var(--line);padding:3px 10px;font-size:15px}.part .set{padding:6px;gap:6px}}

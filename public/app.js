@@ -752,8 +752,8 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
         h('div', { className: 'under' }, h('div', { className: 'nx' }, V.nx.el, h('div', {}, V.nmeta, V.ntext)), info)),
       h('section', { className: 'jump', 'aria-label': '누르면 바로 이동' }, V.list, V.chips, V.pages));
   }
-  let chipSig = '', pageRef = null, pageSong = -1;
-  const point = (list, i) => { [...list.children].forEach((c, n) => c.setAttribute('aria-current', n === i)); };
+  let chipSig = '', pageRef = null, pageSong = -1, cards = [], groups = [];
+  const point = (list, i) => { list.forEach((c, n) => c.setAttribute('aria-current', n === i)); };
   function drawLive() {
     drawSig(); if (tab !== 'live') return;
     useLook(S.look);
@@ -767,16 +767,19 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
     V.list.textContent = S.look.name || '오늘 부를 곡';
     if (pages !== pageRef || pageSong !== p.song) {
       pageRef = pages; if (pageSong !== p.song) V.pages.scrollTop = 0; pageSong = p.song;
-      V.pages.replaceChildren(...pages.map((g, i) => h('button', { className: 'pg', onclick: () => go({ song: S.pos.song, page: i, blank: false }) }, h('i', {}, h('span', {}, g.label), h('span', {}, String(i + 1))), ...g.lines.map(l => h('div', {}, l)))));
+      // 1절, 후렴처럼 같은 구간의 페이지를 한 묶음으로 묶는다
+      cards = pages.map((g, i) => h('button', { className: 'pg', onclick: () => go({ song: S.pos.song, page: i, blank: false }) }, h('i', {}, h('span', {}, String(i + 1))), ...g.lines.map(l => h('div', {}, l))));
+      groups = partsOf(s).map(q => h('section', { className: 'part' + (q.label ? '' : ' plain'), 'aria-label': q.label || '가사' }, q.label && h('h3', {}, q.label), h('div', { className: 'set' }, cards.slice(q.from, q.to + 1))));
+      V.pages.replaceChildren(...groups);
     }
-    point(V.chips, p.song); point(V.pages, p.blank ? -1 : p.page);
+    point([...V.chips.children], p.song); point(cards, p.blank ? -1 : p.page); for (const x of groups) x.classList.toggle('on', !p.blank && x.contains(cards[p.page]));
     V.name.textContent = titleOf(s) + (s.key ? ` (${s.key})` : ''); V.num.textContent = pages.length ? [pages[p.page].label, `${p.page + 1}/${pages.length}`].filter(Boolean).join('  ') : '';
     V.nmeta.textContent = nx ? (nx.song !== p.song ? '다음 곡: ' + titleOf(S.songs[nx.song]) : ['다음', pages[nx.page].label].filter(Boolean).join(': ')) : '마지막 페이지';
     const ng = nx && pagesOf(S.songs[nx.song])[nx.page]; V.ntext.textContent = ng ? ng.lines.join(' / ') : '';
     liveBg.set(bgOf(s, S.look), S.look.dim);
     const c = V.chips.children[p.song], left = V.chips.scrollLeft; if (c.offsetLeft < left || c.offsetLeft + c.offsetWidth > left + V.chips.clientWidth) V.chips.scrollLeft = c.offsetLeft - 20;
     // 지금 페이지가 목록 밖에 있으면 목록만 움직인다
-    const cur = V.pages.children[p.page]; if (cur) { const a = V.pages.getBoundingClientRect(), b = cur.getBoundingClientRect(); if (b.top < a.top + 4) V.pages.scrollTop += b.top - a.top - 8; else if (b.bottom > a.bottom - 4) V.pages.scrollTop += Math.min(b.bottom - a.bottom + 8, b.top - a.top - 8); }
+    const cur = cards[p.page]; if (cur) { const a = V.pages.getBoundingClientRect(), g = cur.closest('.part'), c0 = cur.getBoundingClientRect(), b = { top: g.querySelector('.pg') === cur ? g.getBoundingClientRect().top : c0.top, bottom: c0.bottom }; if (b.top < a.top + 4) V.pages.scrollTop += b.top - a.top - 8; else if (b.bottom > a.bottom - 4) V.pages.scrollTop += Math.min(b.bottom - a.bottom + 8, b.top - a.top - 8); }
     V.now.draw(s, p.page, S.look, p.blank, p.black); V.hid.hidden = !p.blank && !p.black; V.hid.textContent = p.black ? '검은 화면' : '가사 숨김';
     if (V.nx.el.clientWidth) V.nx.draw(nx && S.songs[nx.song], nx?.page, S.look);
     drawInfo();
