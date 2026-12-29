@@ -41,7 +41,6 @@ function tint(c) { const st = document.documentElement.style; if (st.getProperty
 // 글자를 꾹 눌러도 메뉴가 뜨지 않게 한다 (입력칸은 붙여 넣어야 하므로 제외)
 document.addEventListener('contextmenu', e => { if (!e.target.closest?.('input,textarea,a[href]') && matchMedia('(pointer:coarse)').matches) e.preventDefault(); });
 document.addEventListener('focusout', () => setTimeout(() => { if (!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) scrollTo(0, 0); }, 60)); // 키보드가 닫힌 뒤 화면이 밀려 있지 않게
-const KEEP_SIG = innerWidth >= 1000 && matchMedia('(hover:hover) and (pointer:fine)').matches; // PC에서만 신호가 없을 때도 싱크보드 창을 둔다
 const WIDE = 700; // 이보다 넓으면 태블릿·PC 배치
 const installed = () => navigator.standalone || ['fullscreen', 'standalone'].some(m => matchMedia(`(display-mode:${m})`).matches && !document.fullscreenElement);
 let askInstall = null, onInstall = () => {};
@@ -402,10 +401,10 @@ function leader() {
   const body = h('main', { className: 'wrap' });
   const dlg = h('dialog', { className: 'sharedlg', onclick: e => { if (e.target === dlg) dlg.close(); } });
   const foot = h('div', { className: 'go' });
-  app.className = 'shell'; app.replaceChildren(h('header', { className: 'bar' }, h('div', { className: 'tabs' }, tE, tB, tL), status, h('button', { className: 'pc scr', onclick: openScreen }, '회중 화면 열기'), h('button', { className: 'pc', onclick: () => { panel.hidden = !panel.hidden; } }, '싱크보드'), h('button', { className: 'rose', onclick: share }, '공유')), body, foot, dlg);
+  app.className = 'shell'; app.replaceChildren(h('header', { className: 'bar' }, h('div', { className: 'tabs' }, tE, tB, tL), status, h('button', { className: 'pc scr', onclick: openScreen }, '회중 화면 열기'), h('button', { className: 'rose', onclick: share }, '공유')), body, foot, dlg);
   function show(t) {
     if (t === 'live' && tab === 'edit' && pagesOf(S.songs[sel]).length && sel !== S.pos.song && !S.songs[S.pos.song]) S.pos = { song: sel, page: 0, blank: false };
-    tab = t; tB.setAttribute('aria-pressed', t === 'bg'); tE.setAttribute('aria-pressed', t === 'edit'); tL.setAttribute('aria-pressed', t === 'live'); foot.hidden = t !== 'live'; draw(); drawSig(); placeSig(); body.scrollTop = 0;
+    tab = t; tB.setAttribute('aria-pressed', t === 'bg'); tE.setAttribute('aria-pressed', t === 'edit'); tL.setAttribute('aria-pressed', t === 'live'); foot.hidden = t !== 'live'; draw(); drawSig(); body.scrollTop = 0;
   }
 
   const draw = () => tab === 'edit' ? drawEdit() : tab === 'bg' ? drawBg() : drawLive();
@@ -420,38 +419,18 @@ function leader() {
     if (!w) return toast(placed ? '모니터 사용을 허용했어요. 회중 화면 열기를 한 번 더 눌러 주세요.' : '창이 막혔어요. 주소창 옆에서 팝업을 허용해 주세요.');
     w.focus(); toast(placed ? '다른 모니터에 띄웠어요. 그 화면을 두 번 누르면 꽉 찹니다.' : '창을 회중 쪽 모니터로 옮기고 두 번 눌러 주세요.');
   }
-  /* 싱크보드 창 (떠 있는 작은 창, 끌어서 옮길 수 있음) */
-  const sText = h('div', { className: 'st', role: 'status', 'aria-live': 'assertive' }), sWhen = h('small'), sNow = h('div', { className: 'sn' });
+  /* 찬양 인도자 신호: 메뉴 바로 아래 고정된 한 줄. 신호가 없어도 자리를 비워 두어 화면이 밀리지 않는다 */
+  const sText = h('div', { className: 'st', role: 'status', 'aria-live': 'assertive' }), sWhen = h('small');
   const sGo = h('button', { className: 'rose', onclick: () => jump() }), sClr = h('button', { onclick: () => fetch(`/api/rooms/${S.code}/board?clear`, { method: 'POST', headers: auth }).catch(() => toast('지우지 못했어요.')) }, '확인');
-  const sPop = window.documentPictureInPicture && h('button', { className: 'bare', onclick: popOut }, '항상 위에');
-  const grip = h('header', {}, h('b', {}, '싱크보드'), sWhen, sPop, h('button', { className: 'bare', 'aria-label': '싱크보드 숨기기', onclick: () => { panel.hidden = true; } }, '숨기기'));
-  const panel = h('aside', { className: 'sig', hidden: !KEEP_SIG }, grip, sText, h('div', { className: 'sb-b' }, sGo, sClr), sNow);
+  const panel = h('aside', { className: 'sig', 'aria-label': '찬양 인도자 신호' }, h('div', { className: 'sm' }, sText, sWhen), sGo, sClr);
   app.append(panel);
   const target = () => { const s = sig && sig.song != null && S.songs[sig.song]; return s && pagesOf(s)[sig.page] ? { song: sig.song, page: sig.page, blank: false } : null; };
   function jump() { const t = target(); if (t) go(t); }
   function drawSig() {
-    const ms = sig ? Date.now() - sig.at : 0; panel.classList.toggle('fresh', !!sig && ms < FRESH); panel.classList.toggle('none', !sig); panel.classList.toggle('away', !sig && tab !== 'live');
-    sText.textContent = sig ? sig.text : '찬양 인도자의 신호가 여기에 떠요'; sWhen.textContent = sig ? agoText(ms) : ''; const t = target(); sGo.hidden = !t; sClr.hidden = !sig;
+    const ms = sig ? Date.now() - sig.at : 0; panel.classList.toggle('fresh', !!sig && ms < FRESH); panel.classList.toggle('none', !sig);
+    sText.textContent = sig ? sig.text : '찬양 인도자 신호를 기다리는 중'; sWhen.textContent = sig ? agoText(ms) : ''; const t = target(); sGo.hidden = !t; sClr.hidden = !sig;
     if (t) { const g = pagesOf(S.songs[t.song])[t.page]; sGo.textContent = `${t.song !== S.pos.song ? titleOf(S.songs[t.song]) : g.label || t.page + 1 + '페이지'} 띄우기 (G)`; }
-    const p = clampPos(S.songs, S.pos), g = pagesOf(S.songs[p.song])[p.page]; sNow.textContent = g ? `지금 ${[titleOf(S.songs[p.song]), g.label].filter(Boolean).join(', ')}` : '';
   }
-  async function popOut() {
-    try {
-      const w = await documentPictureInPicture.requestWindow({ width: 380, height: 250 });
-      for (const l of document.querySelectorAll('link[rel=stylesheet]')) w.document.head.append(l.cloneNode());
-      w.document.body.className = 'pipwin'; w.document.body.append(panel); w.addEventListener('pagehide', () => app.append(panel)); w.addEventListener('keydown', onKey);
-    } catch { toast('이 브라우저에서는 창을 따로 띄울 수 없어요.'); }
-  }
-  // 직접 옮기기 전에는 시계 아래 빈자리에 둔다 (이동 버튼을 가리지 않게)
-  let moved = false;
-  function placeSig() {
-    if (moved || !KEEP_SIG || panel.ownerDocument !== document) return;
-    const b = tab === 'live' && info.isConnected && innerWidth >= 1000 && innerWidth > innerHeight ? info.getBoundingClientRect() : null;
-    Object.assign(panel.style, b ? { top: b.bottom + body.scrollTop + 12 + 'px', bottom: 'auto', right: '18px', left: 'auto', width: b.width + 'px' } : { top: '', bottom: '', right: '', left: '', width: '' });
-  }
-  let drag; grip.addEventListener('pointerdown', e => { if (e.target.closest('button') || innerWidth < WIDE || panel.ownerDocument !== document) return; const q = panel.getBoundingClientRect(); moved = true; drag = [e.clientX - q.left, e.clientY - q.top]; grip.setPointerCapture(e.pointerId); });
-  grip.addEventListener('pointermove', e => { if (drag) Object.assign(panel.style, { left: Math.max(0, Math.min(innerWidth - panel.offsetWidth, e.clientX - drag[0])) + 'px', top: Math.max(0, Math.min(innerHeight - panel.offsetHeight, e.clientY - drag[1])) + 'px', right: 'auto', bottom: 'auto' }); });
-  grip.addEventListener('pointerup', () => drag = null); grip.addEventListener('pointercancel', () => drag = null);
 
   /* 시계와 상태 */
   const clock = h('b'), spent = h('button', { className: 'bare', title: '누르면 0부터 다시 셉니다', onclick: () => { began = Date.now(); drawInfo(); } }), scr = h('span'), info = h('div', { className: 'info' }, clock, spent, scr);
@@ -673,7 +652,7 @@ grid.replaceChildren(...p.map((g, i) => h('div', { className: 'pg' }, h('i', {},
     const c = V.chips.children[p.song], left = V.chips.scrollLeft; if (c.offsetLeft < left || c.offsetLeft + c.offsetWidth > left + V.chips.clientWidth) V.chips.scrollLeft = c.offsetLeft - 20;
     if (p.blank) V.box.replaceChildren(h('div', { style: 'font-size:18px' }, h('span', {}, '팀원 화면에서 가사를 숨겼어요'))); else fit(V.box, s, p.page, 1);
     if (nx && V.nbox.clientWidth) fit(V.nbox, S.songs[nx.song], nx.page, 1); else V.nbox.replaceChildren();
-    drawInfo(); placeSig();
+    drawInfo();
     V.back.disabled = !back && !p.blank; V.fwd.disabled = !nx && !p.blank; V.hide.setAttribute('aria-pressed', p.blank); V.hide.textContent = p.blank ? '보이기' : '숨기기';
   }
   // 숨긴 상태에서 넘기면 가사가 다시 나타난다
@@ -719,7 +698,7 @@ grid.replaceChildren(...p.map((g, i) => h('div', { className: 'pg' }, h('i', {},
   connect(S.code, 'lead', {
     line: ok => { online = ok; stat(); if (ok && (wantSongs || wantPos)) push(); },
     count: d => { count = d.n; screens = d.screens; boards = d.boards; stat(); drawInfo(); },
-    sig: d => { const isNew = d.text && d.id !== sig?.id; sig = d.text ? { ...d, at: Date.now() - d.ago } : null; if (isNew) { panel.hidden = false; panel.classList.remove('pop'); void panel.offsetWidth; panel.classList.add('pop'); } else if (!d.text && !KEEP_SIG) panel.hidden = true; drawSig(); },
+    sig: d => { const isNew = d.text && d.id !== sig?.id; sig = d.text ? { ...d, at: Date.now() - d.ago } : null; drawSig(); if (isNew) { sText.classList.remove('pop'); void sText.offsetWidth; sText.classList.add('pop'); } },
     bg: d => { liveBg.retry(d.id); testBg.retry(d.id); },
     wait: () => { needLib = true; if (S.songs.length || S.rev) { wantSongs = true; push(); } },
     lib: d => { if (d.by !== me) takeLib(d.songs); },
