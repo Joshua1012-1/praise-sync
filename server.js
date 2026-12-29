@@ -34,7 +34,7 @@ const int = v => Number.isInteger(v) && v >= 0 && v < 10000 ? v : 0;
 const cleanPos = p => ({ song: int(p?.song), page: int(p?.page), blank: !!p?.blank, black: !!p?.black, title: !!p?.title, wait: !!p?.wait });
 const cleanSongs = a => a.slice(0, 80).map(s => ({
   id: str(s?.id, 40), title: str(s?.title, 120), key: str(s?.key, 20), bg: str(s?.bg, 40), lib: str(s?.lib, 40), pl: cleanPl(s?.pl), tags: cleanTags(s?.tags),
-  lines: Math.min(8, int(s?.lines)), lyrics: str(s?.lyrics, 20000)
+  lines: Math.min(8, int(s?.lines)), size: s?.size ? between(s.size, 40, 160, 0) : 0, lyrics: str(s?.lyrics, 20000)
 }));
 const same = (a, b) => {
   const x = crypto.createHash('sha256').update(a).digest(), y = crypto.createHash('sha256').update(b).digest();

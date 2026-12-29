@@ -190,7 +190,7 @@ function fit(box, song, page, scale, big) {
   const pages = pagesOf(song), cur = pages[page];
   box.replaceChildren(); if (!cur) return;
   const fill = (el, g) => el.replaceChildren(...(g.lines.length ? g.lines : [g.label]).map(l => h('span', {}, l)));
-  const el = h('div'), css = document.documentElement.style, memo = [box.clientWidth, box.clientHeight, scale, big, fontEpoch, ...['--lh', '--ls', '--size', '--lyric', '--lyricw'].map(k => css.getPropertyValue(k))].join('|'); box.append(el);
+  const el = h('div'), css = document.documentElement.style, memo = [box.clientWidth, box.clientHeight, scale, big, song.size, fontEpoch, ...['--lh', '--ls', '--size', '--lyric', '--lyricw'].map(k => css.getPropertyValue(k))].join('|'); box.append(el);
   const known = sizes.get(pages); if (known?.has(memo)) { el.style.fontSize = known.get(memo) + 'px'; return fill(el, cur); }
   const W = box.clientWidth, H = box.clientHeight, u = big ? H / 560 : 1; if (!W || !H) return; // u: 무대가 작아도 비율이 같게
   // 줄간격을 줄여도 글자가 커지지 않게, 높이는 기본 줄간격(1.42) 이상으로 잰다
@@ -199,12 +199,14 @@ function fit(box, song, page, scale, big) {
   probe.style.cssText += ';width:max-content;white-space:nowrap;font-size:100px'; probe.replaceChildren(...pages.flatMap(words).map(l => h('span', {}, l)));
   const wide = 98 * W / probe.offsetWidth, tall = .98 * H / (lh * Math.max(...pages.map(g => words(g).length))); // 줄바꿈 없이 들어가는 가장 큰 크기 (가로, 세로)
   const gap = +css.getPropertyValue('--lh') || 1.42, room = .98 * H / (gap * Math.max(...pages.map(g => words(g).length)) + Math.max(0, 1.5 - gap)); // 간격을 줄인 만큼 직접 키울 수 있는 한도 (받침이 잘리지 않을 여유 포함)
-  const pct = +css.getPropertyValue('--size') || 1, own = scale || 1, tiny = wide < 28 * u; let size;
-  if (!tiny && own <= 1) size = Math.min(Math.min(wide, tall, H / (big ? 3 : 4.5)) * pct * own, wide, room); // 보통은 절대 줄을 바꾸지 않는다
+  const pct = song.size / 100 || +css.getPropertyValue('--size') || 1, base = H / 5.8 * pct, own = scale || 1, tiny = wide < 28 * u; let size;
+  // 회중 화면은 곡의 글자 수와 상관없이 같은 %면 같은 크기. 화면을 넘칠 때만 줄인다
+  if (big && !tiny) size = Math.min(base, wide, room);
+  else if (!tiny && own <= 1) size = Math.min(Math.min(wide, tall, H / (big ? 3 : 4.5)) * pct * own, wide, room); // 보통은 절대 줄을 바꾸지 않는다
   else { // 한 줄이 너무 길거나, 싱어가 자기 화면에서 글자를 직접 키웠을 때만 줄을 바꾼다
     let lo = 2, hi = 400; probe.style.width = W + 'px'; probe.style.whiteSpace = 'normal';
     for (const g of pages) { fill(probe, g); let a = 2, b = hi; for (let i = 0; i < 10; i++) { const m = (a + b) / 2; probe.style.fontSize = m + 'px'; probe.offsetHeight <= H ? a = m : b = m; } hi = lo = a; }
-    size = Math.min(lo, (tiny ? Math.max(wide, 34 * u) : Math.min(wide, tall, H / (big ? 3 : 4.5))) * pct * own);
+    size = big ? Math.min(lo, base, Math.max(wide, 34 * u)) : Math.min(lo, (tiny ? Math.max(wide, 34 * u) : Math.min(wide, tall, H / (big ? 3 : 4.5))) * pct * own);
   }
   probe.remove(); size = Math.max(big ? 2 : 10, size);
   el.style.fontSize = size + 'px'; if (known) known.set(memo, size); else sizes.set(pages, new Map([[memo, size]]));
@@ -437,7 +439,7 @@ function leader() {
 
   /* 찬양 보관함: 오늘 목록에 넣은 곡은 자동으로 보관된다 */
   const lib = new Map(); let libOk = false, needLib = false, libT, fresh = new Map(), sendT, onLib = () => {};
-  const FIELDS = ['title', 'key', 'lyrics', 'lines', 'bg', 'pl', 'tags'];
+  const FIELDS = ['title', 'key', 'lyrics', 'lines', 'size', 'bg', 'pl', 'tags'];
   const saveLib = () => { clearTimeout(libT); libT = setTimeout(async () => { if (libOk && await pics.put('praise.lib', [...lib.values()]) == null) toast('이 기기에 보관함을 저장하지 못했어요. 저장 공간을 확인해 주세요.'); }, 300); };
   const post = b => fetch(`/api/rooms/${S.code}/lib`, { method: 'POST', headers: auth, body: JSON.stringify({ by: me, ...b }) });
   function putLib(s) { s.updated = Math.max(Date.now(), (lib.get(s.id)?.updated || 0) + 1); const c = LIB.clean(s); lib.set(c.id, c); fresh.set(c.id, c); saveLib(); clearTimeout(sendT); sendT = setTimeout(() => { const songs = [...fresh.values()]; fresh.clear(); post({ songs }).catch(() => {}); }, 800); }
@@ -564,11 +566,11 @@ function leader() {
   }
   // 꾸미기 되돌리기: 바꾸기 직전 모습을 30번까지 기억한다
   const past = []; let lastTag = '', lastAt = 0;
-  const undoBtn = h('button', { className: 'main', disabled: true, onclick: () => { const v = past.pop(); if (!v) return; lastTag = ''; const { songs, ...look } = JSON.parse(v); Object.assign(S.look, look); for (const s of S.songs) if (s.id in songs) s.bg = songs[s.id]; changed(); drawBg(); undoBtn.disabled = !past.length; } }, '되돌리기');
+  const undoBtn = h('button', { className: 'main', disabled: true, onclick: () => { const v = past.pop(); if (!v) return; lastTag = ''; const { songs, ...look } = JSON.parse(v); Object.assign(S.look, look); for (const s of S.songs) if (s.id in songs) { [s.bg, s.size] = songs[s.id]; twins(s); } changed(); drawBg(); undoBtn.disabled = !past.length; } }, '되돌리기');
   function mark(tag) {
     const now = Date.now(), same = tag && tag === lastTag && now - lastAt < 1200; lastTag = tag || ''; lastAt = now; if (same) return; // 막대를 한 번 끄는 동안은 한 번으로 센다
     const look = Object.fromEntries(['size', 'lh', 'ls', 'pos', 'dim', 'font', 'bg', 'theme', 'noTitle', 'noIntro', 'wait'].map(k => [k, S.look[k]]));
-    past.push(JSON.stringify({ ...look, songs: Object.fromEntries(S.songs.map(s => [s.id, s.bg || ''])) })); if (past.length > 30) past.shift(); undoBtn.disabled = false;
+    past.push(JSON.stringify({ ...look, songs: Object.fromEntries(S.songs.map(s => [s.id, [s.bg || '', s.size || 0]])) })); if (past.length > 30) past.shift(); undoBtn.disabled = false;
   }
   let onCam = () => {}; addEventListener('praise-cam', () => { if (tab === 'bg') onCam(); });
   // 글자를 쓰거나 막대를 끄는 동안 화면을 새로 만들면 입력이 끊긴다. 그때는 미리보기만 고치고, 손을 뗀 뒤에 새로 그린다
@@ -593,6 +595,10 @@ function leader() {
     const paint = () => { useLook(S.look); testBg.set(shown, sceneBg(null, wt ? S.look : { ...S.look, bg: shown }, wt)[1]); if (wt) return stg.draw(at, 0, S.look, false, false, 'wait'); const pg = pagesOf(at); at && pg.length ? stg.draw(at, at === S.songs[S.pos.song] ? clampPos(S.songs, S.pos).page : 0, S.look) : stg.draw({ title: '곡 제목', lyrics: '가사가 이렇게\n보여요', lines: 0 }, 0, S.look); };
     const setWait = k => e => { mark('w' + k); S.look.wait = { ...S.look.wait, [k]: e.target.value }; paint(); changed(300); };
     const slide = (k, name, min, max, step, show) => { const out = h('output', {}, show(S.look[k])); return h('label', {}, h('span', { className: 'lab' }, name, out), h('input', { type: 'range', id: 'r-' + k, min, max, step, value: S.look[k], oninput: e => { mark(k); S.look[k] = +e.target.value; out.textContent = show(S.look[k]); paint(); changed(150); } })); };
+    const sizeDial = () => {
+      const now = () => song?.size || S.look.size, out = h('output', {}, now() + '%'), back = song && h('button', { className: 'same', hidden: !song.size, onclick: () => { mark(); song.size = 0; twins(song); changed(); drawBg(); } }, '모든 곡과 같게');
+      return h('div', { className: 'sizedial' }, h('label', {}, h('span', { className: 'lab' }, song ? '글자 크기 (이 곡만)' : '글자 크기', out), h('input', { type: 'range', id: 'r-size', min: 40, max: 160, step: 5, value: now(), oninput: e => { mark('size' + scope); const v = +e.target.value; if (song) { song.size = v; twins(song); back.hidden = false; } else S.look.size = v; out.textContent = v + '%'; paint(); changed(150); } })), back);
+    };
     const NAMES = { t: '위', m: '가운데', b: '아래', l: '왼쪽', c: '중앙', r: '오른쪽' };
     const spots = h('div', { className: 'spots', role: 'group', 'aria-label': '가사 위치' }, ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'].map(q => h('button', { 'aria-label': NAMES[q[0]] + ' ' + NAMES[q[1]], 'aria-pressed': S.look.pos === q, onclick: e => { mark(); S.look.pos = q; for (const c of spots.children) c.setAttribute('aria-pressed', c === e.currentTarget); paint(); changed(); } }, h('i'), h('i'))));
     body.replaceChildren(h('div', { className: 'bgs' },
@@ -604,13 +610,15 @@ function leader() {
           h('label', {}, h('span', { className: 'lab' }, '배경 어둡게'), dim),
           BG.isImg(w.bg) && h('label', { className: 'chk' }, h('input', { type: 'checkbox', id: 'wonly', checked: w.only, onchange: e => { mark(); S.look.wait = { ...S.look.wait, only: e.target.checked }; paint(); changed(); } }), '글자 없이 사진만 보이기'),
           h('div', { className: 'backs' }, undoBtn)] : [
-        h('div', { className: 'dials' }, slide('size', '글자 크기', 40, 160, 5, v => v + '%'), slide('lh', '줄 간격', 100, 220, 5, v => (v / 100).toFixed(2)), slide('ls', '자간', -8, 30, 1, v => (v > 0 ? '+' : '') + v),
+        h('label', { className: 'pickone' }, '꾸밀 곡', h('select', { id: 'scope', onchange: e => { scope = e.target.value; drawBg(); } }, h('option', { value: 'all', selected: scope === 'all' }, '모든 곡'), S.songs.map(s => h('option', { value: s.id, selected: scope === s.id }, [titleOf(s), s.size ? `${s.size}%` : '', s.bg ? '배경 따로' : ''].filter(Boolean).join(', '))))),
+        song && h('p', { className: 'mute' }, '글자 크기와 배경은 이 곡에만, 나머지는 모든 곡에 적용됩니다.'),
+        h('div', { className: 'dials' }, sizeDial(), slide('lh', '줄 간격', 100, 220, 5, v => (v / 100).toFixed(2)), slide('ls', '자간', -8, 30, 1, v => (v > 0 ? '+' : '') + v),
           h('label', {}, h('span', { className: 'lab' }, '배경 어둡게'), dim)),
-        h('div', { className: 'place' }, spots, h('div', { className: 'backs' }, undoBtn, h('button', { onclick: () => { mark(); for (const k of ['size', 'lh', 'ls', 'pos']) S.look[k] = NOLOOK[k]; changed(); drawBg(); toast('글자 크기, 간격, 위치를 처음 값으로 돌렸어요.'); } }, '처음 값으로'))),
+        h('div', { className: 'place' }, spots, h('div', { className: 'backs' }, undoBtn, h('button', { onclick: () => { mark(); if (song) { song.size = 0; twins(song); changed(); drawBg(); return toast('이 곡의 글자 크기를 모든 곡과 같게 했어요.'); } for (const k of ['size', 'lh', 'ls', 'pos']) S.look[k] = NOLOOK[k]; changed(); drawBg(); toast('글자 크기, 간격, 위치를 처음 값으로 돌렸어요.'); } }, '처음 값으로'))),
         h('label', { className: 'chk' }, h('input', { type: 'checkbox', id: 'showtitle', checked: !S.look.noTitle, onchange: e => { mark(); S.look.noTitle = !e.target.checked; paint(); changed(); } }), '가사 위에 곡 제목 작게 표시'),
         h('label', { className: 'chk' }, h('input', { type: 'checkbox', id: 'intro', checked: !S.look.noIntro, onchange: e => { mark(); S.look.noIntro = !e.target.checked; useLook(S.look); changed(); } }), '곡을 시작할 때 제목 화면 먼저 보이기')])),
       h('section', { className: 'fields' },
-        h('div', {}, h('div', { className: 'headrow' }, h('h3', {}, wt ? '예배 전 화면 배경' : '배경'), !wt && h('label', {}, '쓸 곡 ', h('select', { id: 'scope', onchange: e => { scope = e.target.value; drawBg(); } }, h('option', { value: 'all', selected: scope === 'all' }, '모든 곡'), S.songs.map(s => h('option', { value: s.id, selected: scope === s.id }, titleOf(s) + (s.bg ? ' (따로 지정됨)' : '')))))),
+        h('div', {}, h('div', { className: 'headrow' }, h('h3', {}, wt ? '예배 전 화면 배경' : song ? `배경 (${titleOf(song)}만)` : '배경')),
           h('div', { className: 'bgg' }, card('', wt ? '가사 배경과 같게' : song ? '모든 곡과 같게' : '배경 없음', h('div', { className: 'none' })), sets(true), sets(false), card('cam', '카메라 영상', h('div', { className: 'camcard' }, 'CAM')),
             S.look.imgs.map(id => h('div', { className: 'mine' }, card(id, '내 배경', h('img', { src: urlOf(id), alt: '' })), h('button', { className: 'x', 'aria-label': '이 배경 지우기', onclick: () => {
               S.look.imgs = S.look.imgs.filter(i => i !== id); if (S.look.bg === id) S.look.bg = ''; if (S.look.wait.bg === id) S.look.wait = { ...S.look.wait, bg: '' }; for (const s of S.songs) if (s.bg === id) s.bg = ''; if (![...lib.values()].some(x => x.kind === 'set' && x.look?.imgs?.includes(id))) pics.del(id); changed(); drawBg(); } }, '지우기'))),

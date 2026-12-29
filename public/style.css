@@ -368,3 +368,6 @@ body{--foot:0px!important}
 .seg.two{margin:0;flex-wrap:nowrap}.seg.two button{flex:1}
 .part .set.one{grid-template-columns:minmax(0,1fr)}.part .set.one .pg{min-height:44px;font-weight:700}
 @media(max-width:699px){.live .ctl{gap:5px}.live .ctl button{padding:0 3px;font-size:14px}}
+
+.pickone{display:flex;align-items:center;gap:10px;white-space:nowrap}.pickone select{margin:0;flex:1;min-width:0}
+.sizedial .same{min-height:34px;padding:0 10px;font-size:14px;margin-top:4px}
