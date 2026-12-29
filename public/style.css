@@ -398,7 +398,7 @@ body{--foot:0px!important}
 .tile[aria-pressed=true]{box-shadow:0 0 0 4px #e5122d}.tile[aria-pressed=true] b{background:#e5122d}
 .camera{position:fixed!important;inset:0 0 auto;height:var(--H,100dvh);background:#000;color:#fff;overflow:hidden}.camera video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.camera video.mirror{transform:scaleX(-1)}
 .camera.onair::after{content:'';position:absolute;inset:0;border:10px solid #e5122d;pointer-events:none}
-.tally{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));font-size:22px;font-weight:700;background:#000a;border-radius:6px;padding:4px 14px}.tally:empty{display:none}.onair .tally{background:#e5122d}
+.tally{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(16px,var(--st));font-size:22px;font-weight:700;background:#000a;border-radius:6px;padding:4px 14px}.tally:empty{display:none}.onair .tally{background:#e5122d}
 .turn{position:absolute;left:50%;top:40%;transform:translateX(-50%);background:#fff;color:#111;border-radius:6px;padding:8px 18px;font-size:20px;font-weight:700;white-space:nowrap}.turn[hidden]{display:none}
 .cbar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#000b;padding:10px max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}.cbar .cmsg{flex:1 1 260px;margin:0}.cbar label{display:flex;align-items:center;gap:8px;white-space:nowrap}.cbar input,.cbar select{margin:0;width:150px}.cbtn{display:flex;gap:8px}.cbtn [hidden]{display:none}.cbtn button{white-space:nowrap}
 @media(max-width:699px){.tile{width:112px}.camhead label{display:none}.camhead button:last-child{margin-left:auto}}
@@ -420,3 +420,19 @@ body{--foot:0px!important}
 .camera.bare .cbar,.camera.bare .turn{display:none}.cbtn{flex-wrap:wrap}.cbtn [aria-pressed=true]{background:var(--rose)!important}
 .cbar .czoom{flex:1 1 220px}.cbar .czoom[hidden]{display:none}.cbar .czoom input{flex:1;width:auto;min-width:90px;background:transparent}.czoom output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:699px){.cbar{gap:8px}.cbar .czoom{flex:none}.cbtn button,.cbtn select{flex:1 1 30%;width:auto;min-width:0;padding-inline:8px}}
+
+.ios-app.under-bar{--st:var(--bar);--H:100vh}
+/* 머리줄 가운데: 시계와 오늘 예배 제목 */
+.mid{display:flex;align-items:center;justify-content:center;gap:18px}.today{font-size:26px;line-height:1.2;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(38vw,560px)}
+@media(min-width:700px) and (min-height:600px){.today{font-size:32px}}
+@media(min-width:700px) and (max-width:1100px){.today{font-size:22px;max-width:26vw}.mid{gap:12px}}
+@media(max-width:699px){.mid{grid-area:clock;flex-direction:column;gap:2px}.mid .clock{font-size:24px}.today{font-size:14px;max-width:44vw}}
+/* 진행: 왼쪽은 화면·버튼·곡·카메라, 오른쪽은 가사 페이지만 */
+.live .now>.meta{display:flex;align-items:center;justify-content:space-between;gap:12px}.live .now>.meta .info{flex-direction:row;align-items:center;gap:10px}
+.live .now>.chips,.live .now>.cams{margin:0}.live .now>.chips{padding-block:2px}.live .now .chips button{min-height:40px}
+.live .jump,.live .jump:has(>.cams:not([hidden])){grid-template-rows:minmax(0,1fr)}
+@media(min-width:600px) and (orientation:landscape){.live .now{--nh:calc(100dvh - var(--top) - var(--sig) - 312px)}.live .now>.chips,.live .now>.cams{width:100%}}
+@media(min-width:1000px) and (orientation:landscape) and (max-height:820px){.live .now{--nh:calc(100dvh - var(--top) - var(--sig) - 288px)}.live .tile{width:118px}}
+@media(orientation:landscape) and (max-height:500px){.live .now{--nh:calc(100dvh - var(--top) - var(--sig) - 66px)}.live .jump,.live .jump:has(>.cams:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}}
+@media(orientation:landscape) and (max-height:500px){.live .now>.meta{display:none}}
+@media(min-width:700px) and (max-width:1000px){.bar .stat{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.bar .tabs button{padding:0 11px}.today{max-width:20vw}}
