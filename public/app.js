@@ -772,9 +772,12 @@ function leader() {
       const all = [...lib.values()].filter(x => !x.deleted && x.kind !== 'set').length, hit = LIB.search([...lib.values()], q.value), t = q.value.trim();
       info.textContent = !all ? '아직 보관한 곡이 없어요. 새로 쓴 곡은 자동으로 여기에 보관됩니다.' : t ? `${hit.length}곡을 찾았어요.` : `모두 ${all}곡, 최근에 부른 순서`;
       res.replaceChildren(...hit.slice(0, 100).map(it => { const n = S.songs.filter(x => x.lib === it.id).length; return h('li', {},
-        h('div', {}, h('b', {}, titleOf(it) + (it.key ? ` (${it.key})` : '')), h('small', {}, (splitLyrics(it.lyrics, 8)[0]?.lines[0]) || '가사 없음')),
+        h('div', {}, h('b', {}, titleOf(it) + (it.key ? ` (${it.key})` : '')), h('small', {}, (splitLyrics(it.lyrics, 8)[0]?.lines[0]) || '가사 없음'), n > 0 && h('small', { className: 'has' }, n > 1 ? `오늘 부를 곡에 ${n}번 들어 있음` : '오늘 부를 곡에 들어 있음')),
         h('button', { className: 'bare', 'aria-label': titleOf(it) + ' 보관함에서 지우기', onclick: () => { putLib({ id: it.id, deleted: true }); const held = S.songs.filter(x => x.lib === it.id); for (const x of held) x.lib = '-'; changed(); draw(); toast('보관함에서 지웠어요.', '되돌리기', () => { putLib({ ...it }); for (const x of held) x.lib = it.id; changed(); onLib(); }); } }, '지우기'),
-        h('button', { className: n ? '' : 'main', 'aria-label': titleOf(it) + ' 오늘 목록에 넣기', onclick: () => { fromLib(it); draw(); } }, n ? '한 번 더' : '넣기')); }),
+        h('button', { className: n ? '' : 'main', 'aria-label': titleOf(it) + ' 오늘 목록에 넣기', onclick: () => {
+          fromLib(it); const id = S.songs[S.songs.length - 1].id; draw();
+          toast(`‘${titleOf(it)}’ 찬양을 오늘 부를 곡 ${S.songs.length}번에 넣었어요.`, '취소', () => { const i = S.songs.findIndex(x => x.id === id); if (i >= 0) rearrange(() => S.songs.splice(i, 1)); onLib(); });
+        } }, '이 찬양 넣기')); }),
         ...(t && !hit.some(x => x.title.trim() === t) ? [h('li', { className: 'make' }, h('button', { onclick: () => { libDlg.close(); add({ title: t }); document.getElementById('lyrics')?.focus(); } }, `‘${t}’ 새로 쓰기`), h('a', { href: webUrl(t), target: '_blank', rel: 'noopener' }, '웹에서 가사 찾기'))] : []));
     };
     q.addEventListener('input', draw); onLib = draw;
@@ -860,19 +863,23 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
   const setAir = a => { S.air = a; S.airAt = Date.now(); wantPos = true; S.dirty = true; keep(); relay(); push(); drawLive(); };
   function airNum(n) { if (!n) return setAir(''); const c = RTC.cams().find(x => x.n === n); if (c) setAir('p:' + c.id); else if (n === 9 && PC) setAir('cam'); else toast(`${n}번 카메라는 연결돼 있지 않아요.`); }
   const tiles = new Map(), mixBtn = h('button', { onclick: () => { S.cut = !S.cut; keep(); relay(); wantPos = true; S.dirty = true; push(); drawCams(); } }), airDim = h('input', { type: 'range', id: 'airdim', min: 0, max: 80, step: 5, 'aria-label': '카메라 어둡게', oninput: e => { S.look.airDim = +e.target.value; changed(200); drawLive(); } });
-  const camRow = h('div', { className: 'camrow' }); V.cams.append(h('div', { className: 'camhead' }, h('b', {}, '카메라'), mixBtn, h('label', {}, '어둡게', airDim), h('button', { onclick: () => { kind = 'cam'; share(); } }, '카메라 추가')), camRow);
+  const camRow = h('div', { className: 'camrow' }); V.cams.append(h('div', { className: 'camhead' }, h('b', {}, '배경 전환'), mixBtn, h('label', {}, '어둡게', airDim), null), camRow);
+  const addCam = h('button', { className: 'tile add', onclick: () => { kind = 'cam'; share(); } }, '+ 휴대폰', h('br'), '카메라 연결');
   function drawCams() {
-    const all = RTC.cams(), a = S.air || ''; V.cams.hidden = !all.length && !a; if (V.cams.hidden) return;
+    const all = RTC.cams(), a = S.air || ''; V.cams.hidden = false;
     const want = [{ key: '', no: '0', name: '원래 배경' }, ...all.map(c => ({ key: 'p:' + c.id, no: c.n || '', name: c.name || `카메라 ${c.n || ''}`, id: c.id, live: c.live })), ...(PC || a === 'cam' ? [{ key: 'cam', no: '9', name: '이 PC 카메라' }] : [])];
     if (a.startsWith('p:') && !want.some(w => w.key === a)) want.push({ key: a, no: '', name: '연결 끊김', id: a.slice(2), live: false });
     for (const [k, t] of tiles) if (!want.some(w => w.key === k)) { t.el.remove(); tiles.delete(k); }
     want.forEach((w, i) => {
       let t = tiles.get(w.key);
-      if (!t) { t = { no: h('b'), name: h('span') }; t.v = w.id ? h('video', { muted: true, playsInline: true, autoplay: true }) : h('div', { className: 'ph' }, w.key === 'cam' ? 'CAM' : '배경'); t.el = h('button', { className: 'tile', onclick: () => setAir(w.key) }, t.v, t.no, t.name); tiles.set(w.key, t); }
+      if (!t) { t = { no: h('b'), name: h('span') }; t.v = w.id ? h('video', { muted: true, playsInline: true, autoplay: true }) : h('div', { className: 'ph' }, w.key === 'cam' ? 'CAM' : ''); t.el = h('button', { className: 'tile', onclick: () => setAir(w.key) }, t.v, t.no, t.name); tiles.set(w.key, t); }
       if (camRow.children[i] !== t.el) camRow.insertBefore(t.el, camRow.children[i] || null);
       t.no.textContent = w.no; t.name.textContent = w.id && !w.live && w.name !== '연결 끊김' ? w.name + ' 연결 중' : w.name; t.el.setAttribute('aria-pressed', a === w.key); t.el.title = PC && w.no !== '' ? `Shift+${w.no}` : '';
       if (w.id) { const s = RTC.stream(w.id); if (t.v.srcObject !== s) { t.v.srcObject = s; if (s) t.v.play().catch(() => {}); } }
     });
+    // 원래 배경 칸에는 지금 곡의 배경을 작게 보여 준다
+    const b0 = bgOf(S.songs[clampPos(S.songs, S.pos).song], S.look), t0 = tiles.get('').v; if (t0.dataset.bg !== b0) { t0.dataset.bg = b0; t0.replaceChildren(...(BG.isImg(b0) ? [h('img', { src: urlOf(b0), alt: '' })] : BG.presets[b0] ? [BG.thumb(b0)] : [])); }
+    if (camRow.lastChild !== addCam) camRow.append(addCam);
     mixBtn.textContent = S.cut ? '전환: 바로' : '전환: 부드럽게'; if (document.activeElement !== airDim) airDim.value = S.look.airDim ?? 25;
   }
   let was = new Set();

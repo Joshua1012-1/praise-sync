@@ -406,3 +406,11 @@ body{--foot:0px!important}
 @media(orientation:landscape) and (max-height:500px){.live .jump:has(>.cams:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}}
 .cbar input,.cbar select,.cbtn button:not(.rose){color:#111;background:#fff}
 @media(max-width:699px){.cbar{flex-direction:column;align-items:stretch}.cbar .cmsg{flex:none}.cbar input{flex:1}.cbtn button,.cbtn select{flex:1}}
+
+.tile.add{background:var(--soft);color:var(--violet);border:2px dashed var(--edge2);font-size:14px;line-height:1.35}
+.found .has{color:var(--violet);font-weight:600}
+@media(max-width:699px){.tile{width:96px}.tile.add{font-size:12px}.cams{gap:2px;margin:0}.camhead button{min-height:30px}}
+@media(orientation:landscape) and (max-height:500px){.camhead{display:none}.tile{width:84px}.cams{margin:0}}
+
+.tile .ph img,.tile .ph canvas{width:100%;height:100%;object-fit:cover;display:block}
+@media(max-width:699px) and (orientation:portrait){.camhead,.live .lname{display:none}.tile{width:84px}.live .jump{gap:4px!important}.live .chips button{min-height:36px}}
