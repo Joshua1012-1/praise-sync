@@ -127,7 +127,7 @@ const agoText = ms => ms < 60000 ? Math.floor(ms / 1000) + '초 전' : Math.floo
 const FRESH = 15000;
 function qrSvg(url) { const q = qrcode(0, 'M'); q.addData(url); q.make(); const d = h('div'); d.innerHTML = q.createSvgTag({ cellSize: 8, margin: 32, scalable: true }); return d.firstChild; }
 
-const NOLOOK = { lines: 4, join: false, size: 100, lh: 142, ls: 0, pos: 'mc', font: '', bg: '', dim: 0, imgs: [] };
+const NOLOOK = { name: '', lines: 4, join: false, size: 100, lh: 142, ls: 0, pos: 'mc', font: '', bg: '', dim: 0, imgs: [] };
 const bgOf = (s, look) => s?.bg || look.bg;
 const titleOf = s => s?.title || '제목 없는 곡';
 function step(songs, p, d) {
@@ -391,7 +391,7 @@ function leader() {
   }
   const tE = h('button', { onclick: () => show('edit') }, '곡 편집'), tB = h('button', { onclick: () => show('bg') }, '꾸미기'), tL = h('button', { onclick: () => show('live') }, '진행');
   const body = h('main', { className: 'wrap' });
-  const dlg = h('dialog', { onclick: e => { if (e.target === dlg) dlg.close(); } });
+  const dlg = h('dialog', { className: 'sharedlg', onclick: e => { if (e.target === dlg) dlg.close(); } });
   const foot = h('div', { className: 'go' });
   app.className = 'shell'; app.replaceChildren(h('header', { className: 'bar' }, h('div', { className: 'tabs' }, tE, tB, tL), status, h('button', { className: 'pc scr', onclick: openScreen }, '회중 화면 열기'), h('button', { className: 'pc', onclick: () => { panel.hidden = !panel.hidden; } }, '싱크보드'), h('button', { className: 'rose', onclick: share }, '공유')), body, foot, dlg);
   function show(t) {
@@ -530,10 +530,14 @@ function leader() {
     S.pos = i < 0 ? { song: at(null, S.pos.song), page: 0, blank: S.pos.blank } : { ...S.pos, song: i };
     sel = at(picked, sel); changed(); drawEdit();
   }
+  function dropSong(i) {
+    const gone = S.songs[i], old = { ...S.pos }; rearrange(() => S.songs.splice(i, 1));
+    toast(`‘${titleOf(gone)}’ 곡을 목록에서 삭제했어요.`, '되돌리기', () => { rearrange(() => S.songs.splice(i, 0, gone)); S.pos = old; sel = i; changed(); show(tab); });
+  }
   function dragSong(e, ul) {
     const li = e.currentTarget.closest('li'), g = e.currentTarget; if (e.button) return; e.preventDefault(); g.setPointerCapture(e.pointerId); li.classList.add('drag');
     // 잡은 줄은 그대로 두고 옆 줄을 옮긴다 (잡은 줄을 옮기면 터치가 끊긴다)
-    const move = ev => { const pr = li.previousElementSibling, nx = li.nextElementSibling, mid = q => { const b = q.getBoundingClientRect(); return b.top + b.height / 2; }; if (pr && ev.clientY < mid(pr)) li.after(pr); else if (nx && ev.clientY > mid(nx)) li.before(nx); };
+    const move = ev => { const w = body.getBoundingClientRect(); if (ev.clientY < w.top + 40) body.scrollTop -= 10; else if (ev.clientY > w.bottom - 40) body.scrollTop += 10; const pr = li.previousElementSibling, nx = li.nextElementSibling, mid = q => { const b = q.getBoundingClientRect(); return b.top + b.height / 2; }; if (pr && ev.clientY < mid(pr)) li.after(pr); else if (nx && ev.clientY > mid(nx)) li.before(nx); };
     const end = () => { g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', end); g.removeEventListener('pointercancel', end); const ids = [...ul.children].map(c => c.getAttribute('data-id')); if (ids.join() === S.songs.map(x => x.id).join()) li.classList.remove('drag'); else rearrange(() => S.songs.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))); };
     g.addEventListener('pointermove', move); g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
   }
@@ -581,11 +585,14 @@ function leader() {
   function drawEdit() {
     const s = S.songs[sel], y0 = body.scrollTop;
     const ul = h('ul', { className: 'songs' }, S.songs.map((x, i) => h('li', { className: i === sel ? 'on' : '', 'data-id': x.id },
-      h('span', { className: 'grip', 'aria-hidden': 'true', title: '끌어서 순서 바꾸기', onpointerdown: e => dragSong(e, ul) }, String(i + 1)),
+      h('span', { className: 'no' }, String(i + 1)),
       h('button', { className: 'pick', 'aria-current': i === sel, onclick: () => { sel = i; drawEdit(); if (innerWidth < WIDE) body.querySelector('.fields')?.scrollIntoView(); } }, titleOf(x), h('small', {}, `${pagesOf(x).length}페이지${x.key ? ', ' + x.key : ''}`)),
-      h('button', { className: 'mv', disabled: i === 0, 'aria-label': titleOf(x) + ' 위로', onclick: () => rearrange(() => S.songs.splice(i - 1, 0, S.songs.splice(i, 1)[0])) }, '↑'),
-      h('button', { className: 'mv', disabled: i === S.songs.length - 1, 'aria-label': titleOf(x) + ' 아래로', onclick: () => rearrange(() => S.songs.splice(i + 1, 0, S.songs.splice(i, 1)[0])) }, '↓'))));
-    const list = h('section', {}, h('h2', {}, '오늘 부를 곡'), S.songs.length > 1 && h('p', { className: 'mute' }, '번호를 잡고 끌면 순서가 바뀝니다.'), ul,
+      h('button', { className: 'del', 'aria-label': titleOf(x) + ' 목록에서 삭제', onclick: () => dropSong(i) }, '삭제'),
+      h('button', { className: 'grip', 'aria-label': titleOf(x) + ' 순서 바꾸기. 끌거나 위아래 화살표 키를 누르세요', onpointerdown: e => dragSong(e, ul), onkeydown: e => {
+        const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1; if (to < 0 || to >= S.songs.length) return;
+        e.preventDefault(); rearrange(() => S.songs.splice(to, 0, S.songs.splice(i, 1)[0])); body.querySelectorAll('.songs .grip')[to]?.focus();
+      } }, h('i'), h('i'), h('i')))));
+    const list = h('section', {}, h('input', { id: 'listname', className: 'listname', value: S.look.name, placeholder: '오늘 부를 곡', maxLength: 40, 'aria-label': '목록 제목', autocomplete: 'off', enterKeyHint: 'done', oninput: e => { S.look.name = e.target.value; changed(400); }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); } }), ul,
       h('div', { className: 'row' }, h('button', { className: 'main', onclick: openLib }, '보관함에서 찾기'), h('button', { onclick: () => add() }, '새 곡 쓰기'), !S.songs.length && h('button', { onclick: () => add(EX) }, '예시 넣어 보기'),
         S.songs.length > 1 && h('button', { onclick: () => { const old = S.songs, p = S.pos; S.songs = []; S.pos = { song: 0, page: 0, blank: false }; sel = 0; changed(); drawEdit(); toast('오늘 목록을 비웠어요. 곡은 보관함에 있어요.', '되돌리기', () => { S.songs = old; S.pos = p; changed(); show(tab); }); } }, '목록 비우기')));
     list.append(h('div', { className: 'auto' }, h('label', {}, '모든 곡: 한 페이지에 자동으로', h('select', { id: 'autolines', onchange: e => { resplit(() => { S.look.lines = +e.target.value; }); drawEdit(); } }, [1, 2, 3, 4, 5, 6, 7, 8].map(n => h('option', { value: n, selected: S.look.lines === n }, `${n}줄씩`)))),
@@ -605,11 +612,7 @@ function leader() {
       h('label', {}, '가사', h('textarea', { id: 'lyrics', maxLength: 20000, value: s.lyrics, oninput: field('lyrics'), placeholder: '가사를 붙여 넣으세요.' })), web,
       h('p', { className: 'mute' }, '“---”만 적은 줄을 넣으면 그 자리에서 항상 페이지가 나뉩니다. “1절”, “후렴”처럼 한 줄로 쓰면 가사 대신 구간 이름이 됩니다.'),
       h('div', {}, h('b', { style: 'font-size:14px' }, '이 곡만 줄 수 바꾸기'), seg),
-      h('div', {}, head, grid),
-      h('div', { className: 'row' }, h('button', { onclick: () => {
-        const i = sel, gone = S.songs[i], old = { ...S.pos }; rearrange(() => S.songs.splice(i, 1));
-        toast(`‘${titleOf(gone)}’ 곡을 뺐어요.`, '되돌리기', () => { rearrange(() => S.songs.splice(i, 0, gone)); S.pos = old; sel = i; changed(); show(tab); });
-      } }, '오늘 목록에서 빼기')))));
+      h('div', {}, head, grid))));
     refresh(); body.scrollTop = y0;
   }
 

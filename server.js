@@ -24,7 +24,7 @@ const count = code => { const a = [...(streams.get(code) || [])]; return { n: a.
 const dropImg = (r, id) => { const i = r.imgs.get(id); if (i) { imgTotal -= i.data.length; r.imgs.delete(id); } };
 const newRoom = key => ({ key, songs: [], pos: cleanPos(), look: cleanLook(), imgs: new Map(), lib: new Map(), libSize: 0, rev: 0, touched: Date.now() });
 const between = (v, lo, hi, d) => Number.isInteger(v) ? Math.min(hi, Math.max(lo, v)) : d;
-const cleanLook = l => ({ lines: between(l?.lines, 1, 8, 4), join: !!l?.join, size: between(l?.size, 40, 160, 100), lh: between(l?.lh, 100, 220, 142), ls: between(l?.ls, -8, 30, 0), pos: /^[tmb][lcr]$/.test(l?.pos) ? l.pos : 'mc', bg: str(l?.bg, 40), font: str(l?.font, 20), dim: Math.min(80, int(l?.dim)), imgs: [...new Set((Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)))].slice(0, MAX_IMGS) });
+const cleanLook = l => ({ lines: between(l?.lines, 1, 8, 4), join: !!l?.join, size: between(l?.size, 40, 160, 100), lh: between(l?.lh, 100, 220, 142), ls: between(l?.ls, -8, 30, 0), pos: /^[tmb][lcr]$/.test(l?.pos) ? l.pos : 'mc', name: str(l?.name, 40), bg: str(l?.bg, 40), font: str(l?.font, 20), dim: Math.min(80, int(l?.dim)), imgs: [...new Set((Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)))].slice(0, MAX_IMGS) });
 // 파일 이름이 아니라 실제 내용으로 그림인지 확인한다
 const imgType = b => b.length < 12 ? null : /^GIF8[79]a/.test(b.toString('latin1', 0, 6)) ? 'image/gif' : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : b.toString('latin1', 1, 4) === 'PNG' && b[0] === 0x89 ? 'image/png' : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null;
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';

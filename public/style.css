@@ -7,7 +7,7 @@
 html{-webkit-text-size-adjust:100%;background:var(--edge,#2b1d4f);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-#edge{display:none;position:fixed;top:0;left:0;right:0;height:12px;background:var(--edge,#2b1d4f);z-index:3}.ios-app #edge{display:block}
+#edge{display:none;position:fixed;top:0;left:0;right:0;height:12px;background:var(--edge,#2b1d4f);z-index:3}.ios-app #edge{display:block}.ios-app:has(.shell) #edge{display:none}
 /* 메뉴와 아래 버튼은 고정하고 가운데만 스크롤한다 */
 .shell{position:fixed;inset:0 0 auto;height:var(--H);background:var(--paper)}
 body{margin:0;background:var(--edge,#2b1d4f);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
@@ -25,7 +25,7 @@ h1,h2,h3,p{margin:0}
 .mute{color:var(--mute);font-size:14px}
 
 /* 첫 화면 */
-.home{position:fixed;inset:0 0 auto;height:var(--H);overflow-y:auto;overscroll-behavior:contain;background:var(--violet);color:#fff;display:grid;align-content:safe center;justify-items:center;gap:36px;padding:max(28px,var(--st)) 20px max(28px,env(safe-area-inset-bottom))}
+.home{position:fixed;inset:0 0 auto;height:var(--H);overflow-y:auto;overscroll-behavior:none;background:var(--violet);color:#fff;display:grid;align-content:safe center;justify-items:center;gap:36px;padding:max(28px,var(--st)) 20px max(28px,env(safe-area-inset-bottom))}
 .home h1{font-size:clamp(30px,8vw,46px);line-height:1.2;text-align:center;font-weight:700}
 .home p{color:#d8d0ec;text-align:center;margin-top:10px}
 .home form{width:min(100%,360px);display:grid;gap:12px}
@@ -46,7 +46,7 @@ body{--top:calc(66px + var(--st));--foot:calc(87px + env(safe-area-inset-bottom)
 .tabs button[aria-pressed=true]{background:#fff;color:var(--violet)}
 .bar .stat{flex:1;font-size:13px;line-height:1.3;color:#d8d0ec}
 .bar .stat.bad{color:var(--rose);font-weight:600}
-.wrap{position:absolute;top:var(--top);bottom:0;left:0;right:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:18px max(16px,env(safe-area-inset-right),calc((100% - 1160px)/2)) max(40px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left),calc((100% - 1160px)/2))}
+.wrap{position:absolute;top:var(--top);bottom:0;left:0;right:0;overflow-y:auto;overscroll-behavior:none;-webkit-overflow-scrolling:touch;padding:18px max(16px,env(safe-area-inset-right),calc((100% - 1160px)/2)) max(40px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left),calc((100% - 1160px)/2))}
 .wrap:has(>.live){bottom:var(--foot);padding-bottom:18px}
 .edit{display:grid;gap:26px}
 .songs{list-style:none;margin:10px 0;padding:0;border-top:1px solid var(--line)}
@@ -54,7 +54,6 @@ body{--top:calc(66px + var(--st));--foot:calc(87px + env(safe-area-inset-bottom)
 .songs li.on{background:var(--soft)}
 .songs .pick{flex:1;text-align:left;border:0;background:transparent;padding:8px 10px;font-weight:600;min-height:52px}
 .songs .pick small{display:block;font-weight:400;color:var(--mute);font-size:13px}
-.songs .mv{border:0;background:transparent;width:44px;padding:0;font-size:18px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
 .row .grow{flex:1 1 180px}.row .small{flex:0 0 84px}
 .fields{display:grid;gap:14px}
@@ -170,7 +169,7 @@ input[type=range]{accent-color:var(--violet);padding:0;border:0;display:block}
 @media(max-width:699px){.sig{left:12px;right:12px;width:auto;bottom:calc(98px + env(safe-area-inset-bottom))}.sig header{cursor:default}.sig .sn{display:none}.sig .st{font-size:28px}}
 
 /* 싱크보드 */
-.sb{position:fixed;inset:0 0 auto;height:var(--H);overflow-y:auto;overscroll-behavior:contain;background:var(--deep);color:#fff;display:flex;flex-direction:column;gap:14px;padding:max(14px,var(--st)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.sb{position:fixed;inset:0 0 auto;height:var(--H);overflow-y:auto;overscroll-behavior:none;background:var(--deep);color:#fff;display:flex;flex-direction:column;gap:14px;padding:max(14px,var(--st)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
 .sb .lost{background:var(--rose);color:var(--deep);text-align:center;font-weight:600;border-radius:4px;padding:6px}
 .sb header{display:flex;align-items:center;justify-content:space-between;gap:14px}.sb h1{font-size:clamp(22px,4.5vmin,40px);line-height:1.2}
 .sb .tone{flex:none;background:#fff;color:var(--deep);border-bottom:4px solid var(--rose);border-radius:3px;padding:4px 14px;font-size:clamp(24px,5vmin,44px);line-height:1.2}
@@ -204,15 +203,16 @@ input[type=range]{accent-color:var(--violet);padding:0;border:0;display:block}
 @media(max-width:699px){.bgs .now{top:0}}
 
 /* 보관함과 순서 */
-.grip{flex:none;width:44px;height:52px;display:grid;place-items:center;font-weight:700;color:var(--violet);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;background:repeating-linear-gradient(0deg,#b9b0d2 0 2px,transparent 2px 5px) 6px center/6px 22px no-repeat}
-.songs li.drag{background:var(--violet);color:#fff}.songs li.drag .grip{color:#fff;cursor:grabbing}.songs li.drag small{color:#d8d0ec}
-.songs .mv{width:38px}
+.songs .grip{flex:none;width:48px;min-height:52px;padding:0;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:grab;touch-action:none}.grip i{width:22px;height:3px;border-radius:2px;background:var(--mute);pointer-events:none}
+.songs .no{flex:none;width:30px;text-align:center;font-weight:700;color:var(--violet)}.songs .del{flex:none;border:0;background:transparent;padding:0 8px;font-size:14px;font-weight:500;color:#a3214f}
+.listname{border:1px solid transparent;border-bottom:1px dashed #a9a1bf;border-radius:0;padding:4px 2px;font-size:24px;font-weight:700;background:transparent}.listname::placeholder{color:var(--ink);opacity:1}.listname:focus{border:1px solid var(--violet);border-radius:6px;outline:0;padding-left:8px}.listname:focus::placeholder{opacity:.4}
+.songs li.drag{background:var(--violet);color:#fff}.songs li.drag .grip{cursor:grabbing}.songs li.drag .grip i{background:#fff}.songs li.drag .no,.songs li.drag .del{color:#fff}.songs li.drag small{color:#d8d0ec}
 .web,.found a{color:var(--violet);font-weight:600;display:inline-flex;align-items:center;min-height:44px}
 dialog.lib{width:min(96vw,620px);height:min(92dvh,760px)}
 .lb{display:flex;flex-direction:column;gap:10px;height:100%;padding:16px}
 .lb header{display:flex;justify-content:space-between;align-items:center}.lb h2{font-size:22px}
 .lb footer{display:flex;gap:8px;flex-wrap:wrap}.lb footer button{flex:1;padding:0 10px}
-.found{list-style:none;margin:0;padding:0;flex:1;overflow-y:auto;overscroll-behavior:contain;border-block:1px solid var(--line)}
+.found{list-style:none;margin:0;padding:0;flex:1;overflow-y:auto;overscroll-behavior:none;border-block:1px solid var(--line)}
 .found li{display:flex;align-items:center;gap:6px;padding:8px 2px;border-bottom:1px solid var(--line)}.found li>div{flex:1}.found b,.found small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.found small{color:var(--mute);font-size:14px}
 .found button{flex:none}.found .bare{color:var(--mute);font-weight:400;padding:0 8px;font-size:14px}.found .make{flex-wrap:wrap;gap:14px}
 .sheet[open]{padding:22px;display:grid;gap:14px}.sheet ol{margin:0;padding-left:22px;display:grid;gap:8px}
@@ -227,7 +227,7 @@ dialog.lib{width:min(96vw,620px);height:min(92dvh,760px)}
  body{--top:calc(74px + var(--st));--foot:calc(105px + env(safe-area-inset-bottom))}
  .go button{min-height:84px;font-size:22px}.bar .tabs button{padding:0 18px}.bar .stat{font-size:15px}
  .chips button{min-height:52px;font-size:17px}.live .pages{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.live .pg{font-size:16px;min-height:120px;padding:12px 14px}.pg i{font-size:14px}
- .songs .pick{min-height:60px}.grip{height:60px}.songs .mv{width:44px}
+ .songs .pick,.songs .grip{min-height:60px}
  .sig{bottom:calc(var(--foot) + 16px)}
  .keys{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.keys button{min-height:84px;font-size:22px}.pad input,.pad form button{min-height:60px;font-size:18px}
  .view .meta{font-size:18px}.view .tools button{min-height:50px;padding:0 18px}
@@ -246,3 +246,6 @@ dialog.lib{width:min(96vw,620px);height:min(92dvh,760px)}
 
 .home .mine-go{width:min(100%,360px);display:grid}.home .mine-go button{min-height:60px;font-size:18px}.homeqr svg{display:block}
 .home form button:not(.rose):not(.line){color:var(--ink)}
+
+/* 공유 창: 끝까지 끌어도 흰 바탕이 비치지 않게 */
+.sharedlg{background:var(--violet);overscroll-behavior:none}.sharedlg .share{padding-bottom:max(22px,env(safe-area-inset-bottom))}
