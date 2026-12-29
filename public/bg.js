@@ -124,13 +124,14 @@
   // 배경 한 겹. set(id, 어둡기%)으로 바꾼다.
   function layer(urlOf, useCam) {
     const el = document.createElement('div'), veil = document.createElement('div'); el.className = 'bg'; veil.className = 'veil'; el.append(veil); el.setAttribute('aria-hidden', 'true');
-    const still = matchMedia('(prefers-reduced-motion:reduce)'); let id = '', node = null, raf = 0, last = 0;
+    let id = '', node = null, raf = 0, last = 0;
     function frame(now) {
       raf = 0; if (!el.isConnected || !P[id]) return;
       if (now - last > 40) {
         last = now; const k = Math.min(1, 1280 / Math.max(1, el.clientWidth, el.clientHeight)), w = Math.max(2, Math.round(el.clientWidth * k)), h = Math.max(2, Math.round(el.clientHeight * k)), resized = node.width !== w || node.height !== h;
         if (resized) { node.width = w; node.height = h; }
-        const move = P[id].move && !still.matches; if (move || resized || !node.done) { P[id].draw(node.getContext('2d'), w, h, move ? (Date.now() / 1000) % 1e5 : 20); node.done = true; }
+        const move = P[id].move; // 직접 고른 배경이므로 기기의 동작 줄이기 설정과 상관없이 움직인다
+        if (move || resized || !node.done) { P[id].draw(node.getContext('2d'), w, h, move ? (Date.now() / 1000) % 1e5 : 20); node.done = true; }
         if (!move) return;
       }
       raf = requestAnimationFrame(frame);

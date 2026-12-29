@@ -4,7 +4,7 @@
   const flat = s => String(s || '').normalize('NFC').toLowerCase().replace(/[\s.,!?'"“”‘’·\-_()[\]]/g, '');
   const cho = s => [...flat(s)].map(c => { const n = c.charCodeAt(0) - 0xac00; return n >= 0 && n < 11172 ? CHO[Math.floor(n / 588)] : c; }).join('');
   function search(items, q) {
-    const live = items.filter(s => !s.deleted), f = flat(q), byNew = (a, b) => (b.used || b.updated) - (a.used || a.updated);
+    const live = items.filter(s => !s.deleted && s.kind !== 'set'), f = flat(q), byNew = (a, b) => (b.used || b.updated) - (a.used || a.updated);
     if (!f) return live.sort(byNew);
     const onlyCho = [...f].every(c => CHO.includes(c));
     const score = s => { const t = flat(s.title); if (t === f) return 5; if (t.startsWith(f)) return 4; if (t.includes(f)) return 3; if (onlyCho) { const c = cho(s.title); return c.startsWith(f) ? 2.5 : c.includes(f) ? 2 : 0; } return flat(s.lyrics).includes(f) ? 1 : 0; };
@@ -17,7 +17,14 @@
   function clean(s) {
     if (!s || !/^[\w-]{4,40}$/.test(s.id || '')) return null;
     if (s.deleted) return { id: s.id, updated: num(s.updated), deleted: true };
+    if (s.kind === 'set') return { id: s.id, kind: 'set', title: txt(s.title, 60), songs: (Array.isArray(s.songs) ? s.songs : []).slice(0, 80).map(x => clean({ ...x, kind: '', id: x?.id })).filter(x => x && !x.deleted), look: cleanLook(s.look), updated: num(s.updated) };
     return { id: s.id, title: txt(s.title, 120), key: txt(s.key, 20), lyrics: txt(s.lyrics, 20000), lines: Number.isInteger(s.lines) && s.lines >= 0 && s.lines <= 8 ? s.lines : 0, bg: txt(s.bg, 40), pl: cleanPl(s.pl), tags: cleanTags(s.tags), updated: num(s.updated), used: num(s.used) };
+  }
+  // 리스트에 함께 저장하는 자막 설정
+  function cleanLook(l) {
+    const o = {}; for (const k of ['name', 'theme', 'font', 'bg', 'pos']) o[k] = txt(l?.[k], 40);
+    for (const k of ['lines', 'size', 'lh', 'ls', 'dim']) if (Number.isFinite(l?.[k])) o[k] = l[k];
+    o.join = !!l?.join; o.noTitle = !!l?.noTitle; o.imgs = (Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)).slice(0, 8); return o;
   }
   // 같은 곡은 나중에 고친 쪽을 남긴다. 바뀐 곡 목록을 돌려준다.
   function merge(map, list) {
@@ -59,6 +66,6 @@
     }
     return pages.join('\n---\n');
   }
-  root.LIB = { search, clean, cleanPl, cleanTags, merge, readPptx };
+  root.LIB = { search, clean, cleanLook, cleanPl, cleanTags, merge, readPptx };
   if (typeof module !== 'undefined') module.exports = root.LIB;
 })(typeof window !== 'undefined' ? window : globalThis);

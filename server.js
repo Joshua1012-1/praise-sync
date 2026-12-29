@@ -31,7 +31,7 @@ const cleanLook = l => ({ cues: cleanCues(l?.cues), lines: between(l?.lines, 1, 
 const imgType = b => b.length < 12 ? null : /^GIF8[79]a/.test(b.toString('latin1', 0, 6)) ? 'image/gif' : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : b.toString('latin1', 1, 4) === 'PNG' && b[0] === 0x89 ? 'image/png' : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null;
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 const int = v => Number.isInteger(v) && v >= 0 && v < 10000 ? v : 0;
-const cleanPos = p => ({ song: int(p?.song), page: int(p?.page), blank: !!p?.blank });
+const cleanPos = p => ({ song: int(p?.song), page: int(p?.page), blank: !!p?.blank, black: !!p?.black });
 const cleanSongs = a => a.slice(0, 80).map(s => ({
   id: str(s?.id, 40), title: str(s?.title, 120), key: str(s?.key, 20), bg: str(s?.bg, 40), lib: str(s?.lib, 40), pl: cleanPl(s?.pl), tags: cleanTags(s?.tags),
   lines: Math.min(8, int(s?.lines)), lyrics: str(s?.lyrics, 20000)
