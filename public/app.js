@@ -29,7 +29,12 @@ function toast(msg, act, fn) {
 }
 
 /* ---------- 홈 화면 앱 ---------- */
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller, t0 = Date.now(); let done = false;
+  navigator.serviceWorker.register('/sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+  // 새 버전이 오면 첫 화면이거나 방금 연 때만 바로 바꾼다. 예배 진행 중에는 건드리지 않는다.
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || done) return; const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName); if (!typing && (location.pathname === '/' || Date.now() - t0 < 8000)) { done = true; location.reload(); } });
+}
 // iOS 26부터는 맨 위에 불투명한 고정 띠가 없으면 시스템이 상단을 흐리게 덮는다
 if (navigator.standalone) document.documentElement.classList.add('ios-app');
 function tint(c) { const st = document.documentElement.style; if (st.getPropertyValue('--edge') === c) return; st.setProperty('--edge', c); document.querySelector('meta[name=theme-color]').content = c; }
@@ -166,6 +171,13 @@ function fit(box, song, page, scale, big) {
 }
 
 /* ---------- 첫 화면 ---------- */
+// QR은 한 번에 하나만 보여 준다 (나란히 두면 멀리서 찍을 때 어느 쪽이 읽힐지 알 수 없다)
+function oneQr(m) {
+  const kinds = [['싱어', '찍으면 가사가 열려요', ''], ['연주자', '찍으면 싱크보드가 열려요', '/board'], ...(m.bkey ? [['찬양 인도자', '찍으면 신호를 보낼 수 있어요', '/board#' + m.bkey]] : [])];
+  const root = h('section', { className: 'homeqr', 'aria-label': '입장 QR' });
+  const pick = i => root.replaceChildren(h('div', { className: 'tabs' }, kinds.map((k, n) => h('button', { 'aria-pressed': n === i, onclick: () => pick(n) }, k[0]))), h('h2', {}, kinds[i][0] + '용 QR'), qrSvg(location.origin + '/' + m.code + kinds[i][2]), h('p', {}, kinds[i][1]));
+  pick(0); return root;
+}
 function home() {
   tint('#2b1d4f');
   const input = h('input', { id: 'code', inputMode: 'numeric', maxLength: 6, autocomplete: 'off', placeholder: '00000' });
@@ -195,7 +207,7 @@ function home() {
       h('label', {}, '자막 화면에 보이는 번호', input), enter,
       h('button', { type: 'button', className: 'line', onclick: () => { const v = input.value.replace(/\D/g, ''); v.length === 5 ? location.href = `/${v}/board` : toast('방 번호 5자리를 입력해 주세요.'); } }, '연주자용 싱크보드 보기'),
       last && !mine && h('button', { type: 'button', className: 'line', onclick: () => { location.href = last; } }, `지난번 방 ${last.match(/\d{5}/)} 다시 열기`)),
-    mine && h('div', { className: 'homeqr' }, [['싱어: 가사', ''], ['연주자: 싱크보드', '/board'], ...(mine.bkey ? [['찬양 인도자: 신호', '/board#' + mine.bkey]] : [])].map(([t, p]) => h('figure', {}, qrSvg(location.origin + '/' + mine.code + p), h('figcaption', {}, t)))),
+    mine && oneQr(mine),
     h('div', { className: 'leadbox' }, !mine && h('button', { onclick: start }, '자막으로 시작하기'), add, h('p', { style: 'font-size:14px' }, '휴대폰에서 진행하던 목록을 PC로 가져오려면 PC 연결 번호 6자리를 입력하세요.'))));
 }
 
