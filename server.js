@@ -1,6 +1,6 @@
 // 외부 패키지 없이 동작하는 실시간 서버 (Server-Sent Events)
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { clean, merge, cleanPl } = require('./public/library.js');
+const { clean, merge, cleanPl, cleanTags } = require('./public/library.js');
 const PUB = path.join(__dirname, 'public');
 const VER = fs.readdirSync(PUB).sort().reduce((h, f) => h.update(f).update(fs.readFileSync(path.join(PUB, f))), crypto.createHash('sha256')).digest('hex').slice(0, 12);
 const MAX_LIB = 4_000_000, MAX_LIB_TOTAL = 120_000_000; // 찬양 보관함 한도
@@ -24,14 +24,14 @@ const count = code => { const a = [...(streams.get(code) || [])]; return { n: a.
 const dropImg = (r, id) => { const i = r.imgs.get(id); if (i) { imgTotal -= i.data.length; r.imgs.delete(id); } };
 const newRoom = key => ({ key, songs: [], pos: cleanPos(), look: cleanLook(), imgs: new Map(), lib: new Map(), libSize: 0, rev: 0, touched: Date.now() });
 const between = (v, lo, hi, d) => Number.isInteger(v) ? Math.min(hi, Math.max(lo, v)) : d;
-const cleanLook = l => ({ lines: between(l?.lines, 1, 8, 4), join: !!l?.join, size: between(l?.size, 40, 160, 100), lh: between(l?.lh, 100, 220, 142), ls: between(l?.ls, -8, 30, 0), pos: /^[tmb][lcr]$/.test(l?.pos) ? l.pos : 'mc', name: str(l?.name, 40), bg: str(l?.bg, 40), font: str(l?.font, 20), dim: Math.min(80, int(l?.dim)), imgs: [...new Set((Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)))].slice(0, MAX_IMGS) });
+const cleanLook = l => ({ lines: between(l?.lines, 1, 8, 4), join: !!l?.join, size: between(l?.size, 40, 160, 100), lh: between(l?.lh, 100, 220, 142), ls: between(l?.ls, -8, 30, 0), pos: /^[tmb][lcr]$/.test(l?.pos) ? l.pos : 'mc', name: str(l?.name, 40), theme: str(l?.theme, 20), noTitle: !!l?.noTitle, bg: str(l?.bg, 40), font: str(l?.font, 20), dim: Math.min(80, int(l?.dim)), imgs: [...new Set((Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)))].slice(0, MAX_IMGS) });
 // 파일 이름이 아니라 실제 내용으로 그림인지 확인한다
 const imgType = b => b.length < 12 ? null : /^GIF8[79]a/.test(b.toString('latin1', 0, 6)) ? 'image/gif' : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : b.toString('latin1', 1, 4) === 'PNG' && b[0] === 0x89 ? 'image/png' : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null;
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 const int = v => Number.isInteger(v) && v >= 0 && v < 10000 ? v : 0;
 const cleanPos = p => ({ song: int(p?.song), page: int(p?.page), blank: !!p?.blank });
 const cleanSongs = a => a.slice(0, 80).map(s => ({
-  id: str(s?.id, 40), title: str(s?.title, 120), key: str(s?.key, 20), bg: str(s?.bg, 40), lib: str(s?.lib, 40), pl: cleanPl(s?.pl),
+  id: str(s?.id, 40), title: str(s?.title, 120), key: str(s?.key, 20), bg: str(s?.bg, 40), lib: str(s?.lib, 40), pl: cleanPl(s?.pl), tags: cleanTags(s?.tags),
   lines: Math.min(8, int(s?.lines)), lyrics: str(s?.lyrics, 20000)
 }));
 const same = (a, b) => {

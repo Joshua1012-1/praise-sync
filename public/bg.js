@@ -97,8 +97,32 @@
   const isImg = id => /^[0-9a-f]{16}$/.test(id || '');
   function thumb(id) { const k = document.createElement('canvas'); k.width = 320; k.height = 180; P[id].draw(k.getContext('2d'), 320, 180, 20); return k; }
 
+  // PC에 연결된 카메라. 한 창에서 한 번만 열고 여러 곳에서 나눠 쓴다. 영상은 이 PC 안에서만 쓰이고 밖으로 보내지 않는다.
+  const cam = {
+    users: new Set(), stream: null, busy: false, timer: 0, error: '',
+    id() { try { return localStorage.getItem('praise.cam') || ''; } catch { return ''; } },
+    pick(v) { try { localStorage.setItem('praise.cam', v); } catch {} cam.restart(); },
+    async open() {
+      if (cam.busy || cam.stream || !cam.users.size) return; cam.busy = true; clearTimeout(cam.timer);
+      try {
+        const want = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, d = cam.id();
+        try { cam.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: d ? { ...want, deviceId: { exact: d } } : want }); }
+        catch (e) { if (!d || e.name === 'NotAllowedError') throw e; cam.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: want }); }
+        cam.error = ''; const live = cam.stream; live.getVideoTracks()[0].addEventListener('ended', () => { if (cam.stream === live) cam.restart(); });
+      } catch (e) { cam.stream = null; cam.error = e?.name || 'none'; cam.timer = setTimeout(cam.open, 3000); }
+      cam.busy = false; if (!cam.users.size) return cam.close(); for (const v of cam.users) cam.show(v); dispatchEvent(new Event('praise-cam'));
+    },
+    show(v) { if (v.srcObject !== cam.stream) v.srcObject = cam.stream; v.style.visibility = cam.stream ? '' : 'hidden'; if (cam.stream) v.play().catch(() => {}); },
+    close() { clearTimeout(cam.timer); cam.stream?.getTracks().forEach(t => t.stop()); cam.stream = null; },
+    restart() { cam.close(); cam.open(); },
+    add(v) { cam.users.add(v); cam.show(v); cam.open(); },
+    drop(v) { cam.users.delete(v); v.srcObject = null; if (!cam.users.size) cam.close(); },
+    async list() { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { return []; } }
+  };
+  addEventListener('storage', e => { if (e.key === 'praise.cam' && cam.users.size) cam.restart(); });
+
   // 배경 한 겹. set(id, 어둡기%)으로 바꾼다.
-  function layer(urlOf) {
+  function layer(urlOf, useCam) {
     const el = document.createElement('div'), veil = document.createElement('div'); el.className = 'bg'; veil.className = 'veil'; el.append(veil); el.setAttribute('aria-hidden', 'true');
     const still = matchMedia('(prefers-reduced-motion:reduce)'); let id = '', node = null, raf = 0, last = 0;
     function frame(now) {
@@ -115,12 +139,14 @@
     new ResizeObserver(wake).observe(el);
     function build() {
       const old = node; node = null;
-      if (isImg(id)) { node = document.createElement('img'); node.alt = ''; node.onerror = () => { node && (node.style.visibility = 'hidden'); }; node.src = urlOf(id); } else if (P[id]) node = document.createElement('canvas');
+      if (old?.srcObject !== undefined && old.tagName === 'VIDEO') setTimeout(() => cam.drop(old), 700);
+      if (id === 'cam') { if (useCam) { node = document.createElement('video'); node.muted = true; node.playsInline = true; node.autoplay = true; cam.add(node); } }
+      else if (isImg(id)) { node = document.createElement('img'); node.alt = ''; node.onerror = () => { node && (node.style.visibility = 'hidden'); }; node.src = urlOf(id); } else if (P[id]) node = document.createElement('canvas');
       if (node) { node.className = 'pic in'; node.addEventListener('animationend', e => e.target.classList.remove('in')); el.insertBefore(node, veil); }
       if (old) node ? setTimeout(() => old.remove(), 700) : old.remove();
       wake();
     }
-    return { el, set(n, dim) { n = P[n] || isImg(n) ? n : ''; el.hidden = !n; veil.style.opacity = n ? dim / 100 : 0; if (n !== id) { id = n; build(); } else wake(); }, retry(n) { if (n === id && node?.style.visibility === 'hidden') { node.src = urlOf(id) + '?r=' + Date.now(); node.style.visibility = ''; } } };
+    return { el, set(n, dim) { n = P[n] || isImg(n) || n === 'cam' ? n : ''; el.hidden = !n; veil.style.opacity = n ? dim / 100 : 0; if (n !== id) { id = n; build(); } else wake(); }, retry(n) { if (n === id && node?.style.visibility === 'hidden') { node.src = urlOf(id) + '?r=' + Date.now(); node.style.visibility = ''; } } };
   }
-  window.BG = { presets: P, isImg, thumb, layer };
+  window.BG = { cam, presets: P, isImg, thumb, layer };
 })();

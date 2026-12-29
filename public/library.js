@@ -13,10 +13,11 @@
   const txt = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
   const num = v => Number.isFinite(v) && v > 0 ? Math.min(v, Date.now() + 864e5) : 0;
   const cleanPl = v => typeof v === 'string' && v.length < 1500 && /^\d{1,4}:[1-8](,\d{1,4}:[1-8])*$/.test(v) ? v : '';
+  const cleanTags = v => typeof v === 'string' && v.length < 3000 && /^\d{1,4}:[^,:<>]{1,12}(,\d{1,4}:[^,:<>]{1,12})*$/.test(v) ? v : '';
   function clean(s) {
     if (!s || !/^[\w-]{4,40}$/.test(s.id || '')) return null;
     if (s.deleted) return { id: s.id, updated: num(s.updated), deleted: true };
-    return { id: s.id, title: txt(s.title, 120), key: txt(s.key, 20), lyrics: txt(s.lyrics, 20000), lines: Number.isInteger(s.lines) && s.lines >= 0 && s.lines <= 8 ? s.lines : 0, bg: txt(s.bg, 40), pl: cleanPl(s.pl), updated: num(s.updated), used: num(s.used) };
+    return { id: s.id, title: txt(s.title, 120), key: txt(s.key, 20), lyrics: txt(s.lyrics, 20000), lines: Number.isInteger(s.lines) && s.lines >= 0 && s.lines <= 8 ? s.lines : 0, bg: txt(s.bg, 40), pl: cleanPl(s.pl), tags: cleanTags(s.tags), updated: num(s.updated), used: num(s.used) };
   }
   // 같은 곡은 나중에 고친 쪽을 남긴다. 바뀐 곡 목록을 돌려준다.
   function merge(map, list) {
@@ -58,6 +59,6 @@
     }
     return pages.join('\n---\n');
   }
-  root.LIB = { search, clean, cleanPl, merge, readPptx };
+  root.LIB = { search, clean, cleanPl, cleanTags, merge, readPptx };
   if (typeof module !== 'undefined') module.exports = root.LIB;
 })(typeof window !== 'undefined' ? window : globalThis);

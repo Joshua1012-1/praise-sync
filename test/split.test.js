@@ -16,3 +16,12 @@ t('페이지마다 줄 수 정하기', () => {
 });
 t('가사를 고치면 정한 줄 수가 따라감', () => { a.equal(s.movePl('4:2', 'a\nb\nc\nd\ne\nf', 'x\na\nb\nc\nd\ne\nf'), '5:2'); a.equal(s.movePl('0:2', 'a\nb', ''), ''); });
 t('같은 이름이 이어져도 합치지 않음', () => a.deepEqual(shape(s('[후렴]\na\n[후렴]\nb', 4, true)), [['후렴', 1], ['후렴', 1]]));
+t('이름 없이도 후렴과 절을 찾음', () => {
+  const V1 = '첫 번째 이야기를\n여기서 부르네', C = '다 함께 노래해\n크게 노래해', V2 = '두 번째 이야기를\n이어서 부르네';
+  a.deepEqual(s([V1, C, V2, C].join('\n\n'), 4).map(p => p.label), ['1절', '후렴', '2절', '후렴']);
+  a.deepEqual(s([V1, V2].join('\n\n'), 4).map(p => p.label), ['', '']);
+  a.deepEqual(s('[후렴]\n' + [C, V1, C].join('\n\n'), 4).map(p => p.label), ['후렴', '후렴', '후렴']);
+  a.deepEqual(s([V1, C, V2, C].join('\n\n'), 4, false, '', '4:브릿지,2:-').map(p => p.label), ['1절', '', '브릿지', '후렴']);
+});
+t('고른 이름은 그 덩어리에만', () => a.deepEqual(s('a\nb\n\nc\nd\n\ne', 1, false, '', '2:후렴').map(p => p.label), ['', '', '후렴', '후렴', '']));
+t('이름도 가사를 따라감', () => a.equal(s.movePl('2:후렴', 'a\nb\n\nc', 'z\na\nb\n\nc'), '3:후렴'));
