@@ -33,6 +33,11 @@
     return out;
   }
 
+  // 백업 파일 불러오기: 지운 곡은 되살리고, 남아 있는 곡은 더 나중에 고친 쪽을 남긴다
+  function restore(map, list) {
+    return merge(map, (Array.isArray(list) ? list : []).map(s => { const old = map.get(s?.id); return old?.deleted && !s.deleted ? { ...s, updated: Math.max(Date.now(), old.updated + 1) } : s; }));
+  }
+
   /* PPT(.pptx) 읽기: 슬라이드 한 장을 한 페이지로 */
   async function unzip(buf) {
     const v = new DataView(buf), b = new Uint8Array(buf), dec = new TextDecoder(); let e = b.length - 22;
@@ -66,6 +71,6 @@
     }
     return pages.join('\n---\n');
   }
-  root.LIB = { search, clean, cleanLook, cleanPl, cleanTags, merge, readPptx };
+  root.LIB = { search, clean, cleanLook, cleanPl, cleanTags, merge, restore, readPptx };
   if (typeof module !== 'undefined') module.exports = root.LIB;
 })(typeof window !== 'undefined' ? window : globalThis);

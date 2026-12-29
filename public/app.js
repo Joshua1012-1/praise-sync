@@ -693,13 +693,18 @@ function leader() {
     toast(`‘${x.title}’ 리스트를 불러왔어요.`, '되돌리기', () => { Object.assign(S, old); useLook(S.look); changed(); show(tab); });
   }
   async function importFiles(files) {
-    let n = 0, bad = 0;
+    let n = 0, bad = 0, seen = 0; const ids = [];
     for (const f of files) try {
-      if (/\.pptx$/i.test(f.name)) { const lyrics = await LIB.readPptx(await f.arrayBuffer()); if (!lyrics) throw 0; putLib({ id: uid(), title: f.name.normalize('NFC').replace(/\.pptx$/i, ''), key: '', lyrics, lines: 8, bg: '', used: Date.now() }); n++; }
-      else { const d = JSON.parse(await f.text()); if (d.app !== 'praise-lyric') throw 0; const got = LIB.merge(lib, d.songs); n += got.length; for (const g of got) fresh.set(g.id, g); saveLib(); syncLib(); if (!got.length) toast('이미 모두 보관함에 있는 곡이에요.'); }
+      if (/\.pptx$/i.test(f.name)) { const lyrics = await LIB.readPptx(await f.arrayBuffer()); if (!lyrics) throw 0; const id = uid(); putLib({ id, title: f.name.normalize('NFC').replace(/\.pptx$/i, ''), key: '', lyrics, lines: 8, bg: '', used: Date.now() }); n++; seen++; ids.push(id); }
+      else { const d = JSON.parse(await f.text()); if (d.app !== 'praise-lyric' || !Array.isArray(d.songs)) throw 0; const got = LIB.restore(lib, d.songs); n += got.length; seen += d.songs.length; for (const g of got) fresh.set(g.id, g); saveLib(); syncLib(); ids.push(...d.songs.filter(x => x?.kind !== 'set').map(x => x?.id)); }
     } catch { bad++; }
-    if (bad) toast(`${bad}개 파일은 읽지 못했어요. Praise Lyric 백업 파일이나 글자가 들어 있는 .pptx만 됩니다.`); else if (n) toast(`${n}개를 보관함에 넣었어요.`);
+    // 보관함에서 지울 때 끊어 둔 오늘 목록의 곡을 되살린 곡과 다시 잇는다
+    let tied = false; for (const id of ids) { const x = lib.get(id); if (x && !x.deleted) for (const y of S.songs) if (y.lib === '-' && y.title === x.title && y.lyrics === x.lyrics) { y.lib = id; tied = true; } } if (tied) changed();
     onLib();
+    // 보관함에만 있고 오늘 부를 곡에는 없는 곡은 바로 넣을 수 있게 한다 (너무 많으면 직접 고르게)
+    const out = [...new Set(ids)].map(id => lib.get(id)).filter(x => x && !x.deleted && !S.songs.some(y => y.lib === x.id)), few = out.length && out.length <= 30;
+    const put = () => { for (const x of out) fromLib(x); onLib(); toast(`${out.length}곡을 오늘 부를 곡에 넣었어요.`); };
+    toast(bad ? `${bad}개 파일은 읽지 못했어요. Praise Lyric 백업 파일이나 글자가 들어 있는 .pptx만 됩니다.` : !seen ? '이 백업 파일에는 곡이 없어요.' : n ? `${n}개를 보관함에 불러왔어요.` : '보관함에 이미 모두 있어요.', few && !bad ? `오늘 부를 곡에 ${out.length}곡 넣기` : '', put);
   }
   async function backup() {
     const songs = [...lib.values()].filter(x => !x.deleted), many = songs.filter(x => x.kind !== 'set').length, d = new Date(), name = `praise-lyric-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
