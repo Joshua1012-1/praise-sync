@@ -30,6 +30,14 @@ function toast(msg, act, fn) {
 
 /* ---------- 홈 화면 앱 ---------- */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+// iOS 26부터는 맨 위에 불투명한 고정 띠가 없으면 시스템이 상단을 흐리게 덮는다
+if (navigator.standalone) document.documentElement.classList.add('ios-app');
+function tint(c) { const st = document.documentElement.style; if (st.getPropertyValue('--edge') === c) return; st.setProperty('--edge', c); document.querySelector('meta[name=theme-color]').content = c; }
+// 글자를 꾹 눌러도 메뉴가 뜨지 않게 한다 (입력칸은 붙여 넣어야 하므로 제외)
+document.addEventListener('contextmenu', e => { if (!e.target.closest?.('input,textarea,a[href]') && matchMedia('(pointer:coarse)').matches) e.preventDefault(); });
+document.addEventListener('focusout', () => setTimeout(() => { if (!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) scrollTo(0, 0); }, 60)); // 키보드가 닫힌 뒤 화면이 밀려 있지 않게
+const KEEP_SIG = innerWidth >= 1000 && matchMedia('(hover:hover) and (pointer:fine)').matches; // PC에서만 신호가 없을 때도 싱크보드 창을 둔다
+const WIDE = 700; // 이보다 넓으면 태블릿·PC 배치
 const installed = () => navigator.standalone || ['fullscreen', 'standalone'].some(m => matchMedia(`(display-mode:${m})`).matches && !document.fullscreenElement);
 let askInstall = null, onInstall = () => {};
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); askInstall = e; onInstall(); });
@@ -159,6 +167,7 @@ function fit(box, song, page, scale, big) {
 
 /* ---------- 첫 화면 ---------- */
 function home() {
+  tint('#2b1d4f');
   const input = h('input', { id: 'code', inputMode: 'numeric', maxLength: 6, autocomplete: 'off', placeholder: '00000' });
   const last = store.get('praise.last'), add = h('button', { onclick: install }, '홈 화면에 추가'); add.hidden = installed(); onInstall = () => { add.hidden = installed(); };
   const enter = h('button', { className: 'rose' }, '가사 보기');
@@ -225,7 +234,7 @@ function viewer(code, screen) {
   function draw() {
     useLook(look); const wantBg = bgOf(songs[clampPos(songs, pos).song], look), show = !waiting && wantBg && (screen || !pref.nobg);
     bg.set(show ? wantBg : '', look.dim); root.classList.toggle('onbg', !!show); bgBtn.hidden = !wantBg; bgBtn.textContent = pref.nobg ? '배경 켜기' : '배경 끄기'; theme.hidden = !!show;
-    root.classList.toggle('light', pref.light && !show && !screen); theme.textContent = pref.light ? '어두운 화면' : '밝은 화면';
+    root.classList.toggle('light', pref.light && !show && !screen); tint(screen ? '#000000' : pref.light && !show ? '#ffffff' : '#1a1133'); theme.textContent = pref.light ? '어두운 화면' : '밝은 화면';
     if (waiting) return msg(['팀장을 기다리고 있어요.', '팀장이 들어오면 가사가 바로 나타납니다.']);
     if (!songs.some(s => pagesOf(s).length)) return msg(['아직 등록된 가사가 없어요.']);
     const p = clampPos(songs, pos), s = songs[p.song], n = pagesOf(s);
@@ -247,7 +256,7 @@ function viewer(code, screen) {
 
 /* ---------- 싱크보드 ---------- */
 function board(code) {
-  document.title = '싱크보드 ' + code;
+  document.title = '싱크보드 ' + code; tint('#1a1133');
   const key = location.hash.match(/^#([0-9a-f]{20})$/)?.[1]; // 있으면 인도자, 없으면 연주자(보기만)
   store.set('praise.last', `/${code}/board` + location.hash);
   let songs = [], pos = { song: 0, page: 0 }, waiting = true, sig = null, padKey = '';
@@ -295,6 +304,7 @@ function board(code) {
 
 /* ---------- 팀장 화면 ---------- */
 function leader() {
+  tint('#2b1d4f');
   const me = uid();
   const link = location.hash.match(/^#(\d{5})\.([0-9a-f]{32})$/);
   let S = store.get('praise.lead');
@@ -369,10 +379,10 @@ function leader() {
   const body = h('main', { className: 'wrap' });
   const dlg = h('dialog', { onclick: e => { if (e.target === dlg) dlg.close(); } });
   const foot = h('div', { className: 'go' });
-  app.replaceChildren(h('header', { className: 'bar' }, h('div', { className: 'tabs' }, tE, tB, tL), status, h('button', { className: 'pc', onclick: openScreen }, '회중 화면 열기'), h('button', { className: 'pc', onclick: () => { panel.hidden = !panel.hidden; } }, '싱크보드'), h('button', { className: 'rose', onclick: share }, '공유')), body, foot, dlg);
+  app.className = 'shell'; app.replaceChildren(h('header', { className: 'bar' }, h('div', { className: 'tabs' }, tE, tB, tL), status, h('button', { className: 'pc scr', onclick: openScreen }, '회중 화면 열기'), h('button', { className: 'pc', onclick: () => { panel.hidden = !panel.hidden; } }, '싱크보드'), h('button', { className: 'rose', onclick: share }, '공유')), body, foot, dlg);
   function show(t) {
     if (t === 'live' && tab === 'edit' && pagesOf(S.songs[sel]).length && sel !== S.pos.song && !S.songs[S.pos.song]) S.pos = { song: sel, page: 0, blank: false };
-    tab = t; tB.setAttribute('aria-pressed', t === 'bg'); tE.setAttribute('aria-pressed', t === 'edit'); tL.setAttribute('aria-pressed', t === 'live'); foot.hidden = t !== 'live'; draw(); drawSig(); scrollTo(0, 0);
+    tab = t; tB.setAttribute('aria-pressed', t === 'bg'); tE.setAttribute('aria-pressed', t === 'edit'); tL.setAttribute('aria-pressed', t === 'live'); foot.hidden = t !== 'live'; draw(); drawSig(); placeSig(); body.scrollTop = 0;
   }
 
   const draw = () => tab === 'edit' ? drawEdit() : tab === 'bg' ? drawBg() : drawLive();
@@ -392,7 +402,7 @@ function leader() {
   const sGo = h('button', { className: 'rose', onclick: () => jump() }), sClr = h('button', { onclick: () => fetch(`/api/rooms/${S.code}/board?clear`, { method: 'POST', headers: auth }).catch(() => toast('지우지 못했어요.')) }, '확인');
   const sPop = window.documentPictureInPicture && h('button', { className: 'bare', onclick: popOut }, '항상 위에');
   const grip = h('header', {}, h('b', {}, '싱크보드'), sWhen, sPop, h('button', { className: 'bare', 'aria-label': '싱크보드 숨기기', onclick: () => { panel.hidden = true; } }, '숨기기'));
-  const panel = h('aside', { className: 'sig', hidden: innerWidth < 820 }, grip, sText, h('div', { className: 'sb-b' }, sGo, sClr), sNow);
+  const panel = h('aside', { className: 'sig', hidden: !KEEP_SIG }, grip, sText, h('div', { className: 'sb-b' }, sGo, sClr), sNow);
   app.append(panel);
   const target = () => { const s = sig && sig.song != null && S.songs[sig.song]; return s && pagesOf(s)[sig.page] ? { song: sig.song, page: sig.page, blank: false } : null; };
   function jump() { const t = target(); if (t) go(t); }
@@ -409,7 +419,14 @@ function leader() {
       w.document.body.className = 'pipwin'; w.document.body.append(panel); w.addEventListener('pagehide', () => app.append(panel)); w.addEventListener('keydown', onKey);
     } catch { toast('이 브라우저에서는 창을 따로 띄울 수 없어요.'); }
   }
-  let drag; grip.addEventListener('pointerdown', e => { if (e.target.closest('button') || innerWidth < 820 || panel.ownerDocument !== document) return; const q = panel.getBoundingClientRect(); drag = [e.clientX - q.left, e.clientY - q.top]; grip.setPointerCapture(e.pointerId); });
+  // 직접 옮기기 전에는 시계 아래 빈자리에 둔다 (이동 버튼을 가리지 않게)
+  let moved = false;
+  function placeSig() {
+    if (moved || !KEEP_SIG || panel.ownerDocument !== document) return;
+    const b = tab === 'live' && info.isConnected && innerWidth >= 1000 && innerWidth > innerHeight ? info.getBoundingClientRect() : null;
+    Object.assign(panel.style, b ? { top: b.bottom + body.scrollTop + 12 + 'px', bottom: 'auto', right: '18px', left: 'auto', width: b.width + 'px' } : { top: '', bottom: '', right: '', left: '', width: '' });
+  }
+  let drag; grip.addEventListener('pointerdown', e => { if (e.target.closest('button') || innerWidth < WIDE || panel.ownerDocument !== document) return; const q = panel.getBoundingClientRect(); moved = true; drag = [e.clientX - q.left, e.clientY - q.top]; grip.setPointerCapture(e.pointerId); });
   grip.addEventListener('pointermove', e => { if (drag) Object.assign(panel.style, { left: Math.max(0, Math.min(innerWidth - panel.offsetWidth, e.clientX - drag[0])) + 'px', top: Math.max(0, Math.min(innerHeight - panel.offsetHeight, e.clientY - drag[1])) + 'px', right: 'auto', bottom: 'auto' }); });
   grip.addEventListener('pointerup', () => drag = null); grip.addEventListener('pointercancel', () => drag = null);
 
@@ -451,7 +468,7 @@ function leader() {
   function drawBg() {
     if (scope !== 'all' && !S.songs.some(s => s.id === scope)) scope = 'all';
     useLook(S.look);
-    const y = scrollY, song = S.songs.find(s => s.id === scope), at = song || S.songs[clampPos(S.songs, S.pos).song], shown = song ? bgOf(song, S.look) : S.look.bg, own = song ? song.bg || '' : S.look.bg, box = h('div', { className: 'fit' });
+    const y = body.scrollTop, song = S.songs.find(s => s.id === scope), at = song || S.songs[clampPos(S.songs, S.pos).song], shown = song ? bgOf(song, S.look) : S.look.bg, own = song ? song.bg || '' : S.look.bg, box = h('div', { className: 'fit' });
     const card = (id, name, pic) => h('button', { className: 'bgc', 'aria-pressed': own === id, onclick: () => setBg(id) }, pic, h('span', {}, name));
     const file = h('input', { type: 'file', id: 'pic', accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true, hidden: true, onchange: e => { const a = [...e.target.files]; e.target.value = ''; addPics(a); } });
     const all = Object.entries(BG.presets), sets = m => all.filter(([, p]) => !!p.move === m).map(([id, p]) => card(id, p.name, BG.thumb(id)));
@@ -475,7 +492,7 @@ function leader() {
         h('div', {}, h('h3', {}, '멈춘 배경'), h('div', { className: 'bgg' }, card('', song ? '모든 곡과 같게' : '배경 없음', h('div', { className: 'none' })), sets(false))))));
     testBg.set(shown, S.look.dim);
     paint();
-    scrollTo(0, y);
+    body.scrollTop = y;
   }
   addEventListener('dragover', e => { if (tab === 'bg') e.preventDefault(); });
   addEventListener('drop', e => { if (tab === 'bg') { e.preventDefault(); addPics([...e.dataTransfer.files].filter(f => f.type.startsWith('image/'))); } });
@@ -544,14 +561,14 @@ function leader() {
     q.addEventListener('input', draw); onLib = draw;
     libDlg.replaceChildren(h('div', { className: 'lb' }, h('header', {}, h('h2', {}, '찬양 보관함'), h('button', { className: 'bare', onclick: () => libDlg.close() }, '닫기')), q, info, res,
       h('footer', {}, h('button', { onclick: backup }, '백업 파일 저장'), h('button', { onclick: () => file.click() }, '백업·PPT 불러오기'), file)));
-    draw(); if (!libDlg.open) libDlg.showModal(); if (innerWidth >= 820) q.focus(); else libDlg.querySelector('.bare').blur();
+    draw(); if (!libDlg.open) libDlg.showModal(); if (innerWidth >= WIDE) q.focus(); else libDlg.querySelector('.bare').blur();
   }
 
   function drawEdit() {
-    const s = S.songs[sel];
+    const s = S.songs[sel], y0 = body.scrollTop;
     const ul = h('ul', { className: 'songs' }, S.songs.map((x, i) => h('li', { className: i === sel ? 'on' : '', 'data-id': x.id },
       h('span', { className: 'grip', 'aria-hidden': 'true', title: '끌어서 순서 바꾸기', onpointerdown: e => dragSong(e, ul) }, String(i + 1)),
-      h('button', { className: 'pick', 'aria-current': i === sel, onclick: () => { sel = i; drawEdit(); if (innerWidth < 820) body.querySelector('.fields')?.scrollIntoView(); } }, titleOf(x), h('small', {}, `${pagesOf(x).length}페이지${x.key ? ', ' + x.key : ''}`)),
+      h('button', { className: 'pick', 'aria-current': i === sel, onclick: () => { sel = i; drawEdit(); if (innerWidth < WIDE) body.querySelector('.fields')?.scrollIntoView(); } }, titleOf(x), h('small', {}, `${pagesOf(x).length}페이지${x.key ? ', ' + x.key : ''}`)),
       h('button', { className: 'mv', disabled: i === 0, 'aria-label': titleOf(x) + ' 위로', onclick: () => rearrange(() => S.songs.splice(i - 1, 0, S.songs.splice(i, 1)[0])) }, '↑'),
       h('button', { className: 'mv', disabled: i === S.songs.length - 1, 'aria-label': titleOf(x) + ' 아래로', onclick: () => rearrange(() => S.songs.splice(i + 1, 0, S.songs.splice(i, 1)[0])) }, '↓'))));
     const list = h('section', {}, h('h2', {}, '오늘 부를 곡'), S.songs.length > 1 && h('p', { className: 'mute' }, '번호를 잡고 끌면 순서가 바뀝니다.'), ul,
@@ -579,10 +596,24 @@ function leader() {
         const i = sel, gone = S.songs[i], old = { ...S.pos }; rearrange(() => S.songs.splice(i, 1));
         toast(`‘${titleOf(gone)}’ 곡을 뺐어요.`, '되돌리기', () => { rearrange(() => S.songs.splice(i, 0, gone)); S.pos = old; sel = i; changed(); show(tab); });
       } }, '오늘 목록에서 빼기')))));
-    refresh();
+    refresh(); body.scrollTop = y0;
   }
 
   /* 진행 */
+  // 화면 틀은 한 번만 만들고, 넘길 때는 글자만 바꾼다. 배경은 건드리지 않아 깜빡이지 않는다.
+  const V = {};
+  {
+    const e = (k, tag, p, ...kids) => V[k] = h(tag, p, ...kids);
+    e('chips', 'div', { className: 'chips' }); e('box', 'div', { className: 'fit' }); e('nbox', 'div', { className: 'fit' }); e('name', 'span'); e('num', 'span'); e('next', 'div', { className: 'nextup' }); e('nmeta', 'div', { className: 'meta' }); e('pages', 'div', { className: 'pages' });
+    e('root', 'div', { className: 'live' }, V.chips,
+      h('section', { className: 'now', 'aria-label': '지금 보이는 가사' }, liveBg.el, h('div', { className: 'meta' }, V.name, V.num), V.box, V.next),
+      h('section', { className: 'then' }, h('div', { className: 'nx' }, V.nmeta, V.nbox), info),
+      h('section', { className: 'jump' }, h('h3', {}, '누르면 바로 이동'), V.pages));
+    e('back', 'button', { onclick: () => move(-1) }, '이전'); e('hide', 'button', { onclick: () => go({ ...S.pos, blank: !S.pos.blank }) }); e('fwd', 'button', { className: 'main', onclick: () => move(1) }, '다음');
+    foot.replaceChildren(V.back, V.hide, V.fwd);
+  }
+  let chipSig = '', pageRef = null, pageSong = -1;
+  const mark = (list, i) => { [...list.children].forEach((c, n) => c.setAttribute('aria-current', n === i)); };
   function drawLive() {
     drawSig(); if (tab !== 'live') return;
     useLook(S.look);
@@ -590,27 +621,23 @@ function leader() {
       foot.hidden = true;
       return body.replaceChildren(h('div', { className: 'empty' }, h('p', {}, '넘길 가사가 아직 없어요.'), h('button', { className: 'main', onclick: () => show('edit') }, '곡 추가하러 가기')));
     }
-    foot.hidden = false;
-    const p = S.pos = clampPos(S.songs, S.pos), s = S.songs[p.song], pages = pagesOf(s), left = body.querySelector('.chips')?.scrollLeft || 0;
-    const box = h('div', { className: 'fit' }), nbox = h('div', { className: 'fit' }), nx = step(S.songs, p, 1);
-    const chips = h('div', { className: 'chips' }, S.songs.map((x, i) => h('button', { 'aria-current': i === p.song, onclick: () => go({ song: i, page: 0, blank: false }) }, titleOf(x), x.key && h('small', {}, ` ${x.key}`))));
-    body.replaceChildren(h('div', { className: 'live' }, chips,
-      h('section', { className: 'now', 'aria-label': '지금 보이는 가사' }, liveBg.el,
-        h('div', { className: 'meta' }, h('span', {}, titleOf(s) + (s.key ? ` (${s.key})` : '')), h('span', {}, pages.length ? [pages[p.page].label, `${p.page + 1}/${pages.length}`].filter(Boolean).join('  ') : '')),
-        box, h('div', { className: 'nextup' }, nextText(S.songs, p))),
-      h('section', { className: 'then' }, h('div', { className: 'nx' }, h('div', { className: 'meta' }, nx ? (nx.song !== p.song ? '다음 곡: ' + titleOf(S.songs[nx.song]) : ['다음', pagesOf(s)[nx.page].label].filter(Boolean).join(': ')) : '마지막 페이지'), nbox), info),
-      h('section', { className: 'jump' }, h('h3', {}, '누르면 바로 이동'), h('div', { className: 'pages' }, pages.map((g, i) => h('button', { className: 'pg', 'aria-current': i === p.page && !p.blank, onclick: () => go({ song: p.song, page: i, blank: false }) },
-        h('i', {}, h('span', {}, g.label), h('span', {}, String(i + 1))), ...g.lines.map(l => h('div', {}, l))))))));
+    foot.hidden = false; if (body.firstChild !== V.root) body.replaceChildren(V.root);
+    const p = S.pos = clampPos(S.songs, S.pos), s = S.songs[p.song], pages = pagesOf(s), nx = step(S.songs, p, 1), back = step(S.songs, p, -1);
+    const cs = JSON.stringify(S.songs.map(x => [x.title, x.key]));
+    if (cs !== chipSig) { chipSig = cs; V.chips.replaceChildren(...S.songs.map((x, i) => h('button', { onclick: () => go({ song: i, page: 0, blank: false }) }, titleOf(x), x.key && h('small', {}, ` ${x.key}`)))); }
+    if (pages !== pageRef || pageSong !== p.song) {
+      pageRef = pages; pageSong = p.song;
+      V.pages.replaceChildren(...pages.map((g, i) => h('button', { className: 'pg', onclick: () => go({ song: S.pos.song, page: i, blank: false }) }, h('i', {}, h('span', {}, g.label), h('span', {}, String(i + 1))), ...g.lines.map(l => h('div', {}, l)))));
+    }
+    mark(V.chips, p.song); mark(V.pages, p.blank ? -1 : p.page);
+    V.name.textContent = titleOf(s) + (s.key ? ` (${s.key})` : ''); V.num.textContent = pages.length ? [pages[p.page].label, `${p.page + 1}/${pages.length}`].filter(Boolean).join('  ') : ''; V.next.textContent = nextText(S.songs, p);
+    V.nmeta.textContent = nx ? (nx.song !== p.song ? '다음 곡: ' + titleOf(S.songs[nx.song]) : ['다음', pages[nx.page].label].filter(Boolean).join(': ')) : '마지막 페이지';
     liveBg.set(bgOf(s, S.look), S.look.dim);
-    chips.scrollLeft = left;
-    const c = chips.children[p.song]; if (c.offsetLeft < left || c.offsetLeft + c.offsetWidth > left + chips.clientWidth) chips.scrollLeft = c.offsetLeft - 20;
-    if (p.blank) box.replaceChildren(h('div', { style: 'font-size:18px;color:#c9bfe3' }, h('span', {}, '팀원 화면에서 가사를 숨겼어요'))); else fit(box, s, p.page, 1);
-    if (nx && nbox.clientWidth) fit(nbox, S.songs[nx.song], nx.page, 1);
-    drawInfo();
-    const back = step(S.songs, p, -1), fwd = step(S.songs, p, 1);
-    foot.replaceChildren(h('button', { disabled: !back && !p.blank, onclick: () => move(-1) }, '이전'),
-      h('button', { 'aria-pressed': p.blank, onclick: () => go({ ...S.pos, blank: !S.pos.blank }) }, p.blank ? '보이기' : '숨기기'),
-      h('button', { className: 'main', disabled: !fwd && !p.blank, onclick: () => move(1) }, '다음'));
+    const c = V.chips.children[p.song], left = V.chips.scrollLeft; if (c.offsetLeft < left || c.offsetLeft + c.offsetWidth > left + V.chips.clientWidth) V.chips.scrollLeft = c.offsetLeft - 20;
+    if (p.blank) V.box.replaceChildren(h('div', { style: 'font-size:18px' }, h('span', {}, '팀원 화면에서 가사를 숨겼어요'))); else fit(V.box, s, p.page, 1);
+    if (nx && V.nbox.clientWidth) fit(V.nbox, S.songs[nx.song], nx.page, 1); else V.nbox.replaceChildren();
+    drawInfo(); placeSig();
+    V.back.disabled = !back && !p.blank; V.fwd.disabled = !nx && !p.blank; V.hide.setAttribute('aria-pressed', p.blank); V.hide.textContent = p.blank ? '보이기' : '숨기기';
   }
   // 숨긴 상태에서 넘기면 가사가 다시 나타난다
   const move = d => go(step(S.songs, S.pos, d) || (S.pos.blank ? { ...S.pos, blank: false } : null));
@@ -654,7 +681,7 @@ function leader() {
   connect(S.code, 'lead', {
     line: ok => { online = ok; stat(); if (ok && (wantSongs || wantPos)) push(); },
     count: d => { count = d.n; screens = d.screens; boards = d.boards; stat(); drawInfo(); },
-    sig: d => { const isNew = d.text && d.id !== sig?.id; sig = d.text ? { ...d, at: Date.now() - d.ago } : null; if (isNew) { panel.hidden = false; panel.classList.remove('pop'); void panel.offsetWidth; panel.classList.add('pop'); } else if (!d.text && innerWidth < 820) panel.hidden = true; drawSig(); },
+    sig: d => { const isNew = d.text && d.id !== sig?.id; sig = d.text ? { ...d, at: Date.now() - d.ago } : null; if (isNew) { panel.hidden = false; panel.classList.remove('pop'); void panel.offsetWidth; panel.classList.add('pop'); } else if (!d.text && !KEEP_SIG) panel.hidden = true; drawSig(); },
     bg: d => { liveBg.retry(d.id); testBg.retry(d.id); },
     wait: () => { needLib = true; if (S.songs.length || S.rev) { wantSongs = true; push(); } },
     lib: d => { if (d.by !== me) takeLib(d.songs); },

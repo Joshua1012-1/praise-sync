@@ -116,7 +116,7 @@
     function build() {
       const old = node; node = null;
       if (isImg(id)) { node = document.createElement('img'); node.alt = ''; node.onerror = () => { node && (node.style.visibility = 'hidden'); }; node.src = urlOf(id); } else if (P[id]) node = document.createElement('canvas');
-      if (node) { node.className = 'pic'; el.insertBefore(node, veil); }
+      if (node) { node.className = 'pic in'; node.addEventListener('animationend', e => e.target.classList.remove('in')); el.insertBefore(node, veil); }
       if (old) node ? setTimeout(() => old.remove(), 700) : old.remove();
       wake();
     }
