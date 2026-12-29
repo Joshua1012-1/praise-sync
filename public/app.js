@@ -556,10 +556,15 @@ function leader() {
     status.textContent = online ? `${count}명 보는 중` + (boards ? `, 싱크보드 ${boards}명` : '') + '' : '인터넷 끊김. ' + (isNear() ? '회중 화면은 계속 나와요' : '다시 연결 중');
   }
   const lname = h('b', { className: 'today' });
+  // 주소창 없이 쓰기: 브라우저 메뉴와 상관없이 이 버튼(F 키)으로 켜고 끈다
+  const pageEl = document.documentElement, fsNow = () => document.fullscreenElement || document.webkitFullscreenElement, fsOpen = pageEl.requestFullscreen || pageEl.webkitRequestFullscreen;
+  const fullBtn = h('button', { className: 'pc scr', hidden: !fsOpen || installed(), title: 'F', onclick: () => fullPage() }, '전체 화면');
+  function fullPage() { if (!fsOpen) return; try { Promise.resolve(fsNow() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : fsOpen.call(pageEl)).catch(() => toast('전체 화면으로 바꾸지 못했어요. 버튼을 한 번 더 눌러 주세요.')); } catch { toast('전체 화면으로 바꾸지 못했어요. 버튼을 한 번 더 눌러 주세요.'); } }
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { fullBtn.textContent = fsNow() ? '전체 화면 끝내기' : '전체 화면'; });
   const tE = h('button', { onclick: () => show('edit') }, '곡 편집'), tB = h('button', { onclick: () => show('bg') }, '꾸미기'), tL = h('button', { onclick: () => show('live') }, '진행');
   const body = h('main', { className: 'wrap' });
   const dlg = h('dialog', { className: 'sharedlg', onclick: e => { if (e.target === dlg) dlg.close(); } });
-  app.className = 'shell'; app.replaceChildren(h('header', { className: 'bar' }, h('div', { className: 'left' }, h('div', { className: 'tabs' }, tE, tB, tL), status), h('div', { className: 'mid' }, clock, lname), h('div', { className: 'acts' }, h('button', { className: 'pc scr', onclick: openScreen }, '회중 화면 열기'), h('button', { className: 'rose', onclick: share }, '공유'))), body, dlg);
+  app.className = 'shell'; app.replaceChildren(h('header', { className: 'bar' }, h('div', { className: 'left' }, h('div', { className: 'tabs' }, tE, tB, tL), status), h('div', { className: 'mid' }, clock, lname), h('div', { className: 'acts' }, fullBtn, h('button', { className: 'pc scr', onclick: openScreen }, '회중 화면 열기'), h('button', { className: 'rose', onclick: share }, '공유'))), body, dlg);
   const drawName = () => { const v = S.look.name || '오늘 부를 곡'; if (lname.textContent !== v) lname.textContent = lname.title = v; };
   function show(t) {
     if (t === 'live' && tab === 'edit' && pagesOf(S.songs[sel]).length && sel !== S.pos.song && !S.songs[S.pos.song]) S.pos = startOf(sel);
@@ -979,7 +984,7 @@ const key = t => PC ? ` (${t})` : '';
     if (tab !== 'live' || dlg.open || libDlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.shiftKey && /^Digit\d$/.test(e.code)) { e.preventDefault(); if (!e.repeat) airNum(+e.code[5]); return; }
     if (!e.repeat && numKey(e.key)) return e.preventDefault();
-    if (e.code === 'KeyG') return jump(); if (e.code === 'KeyK') return dark(); if (e.code === 'KeyW') return before();
+    if (e.code === 'KeyG') return jump(); if (e.code === 'KeyK') return dark(); if (e.code === 'KeyW') return before(); if (e.code === 'KeyF' && !e.repeat) return fullPage();
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { if (e.repeat) return e.preventDefault(); if (e.key === ' ' && e.target.closest?.('button')) return; e.preventDefault(); move(1); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); if (!e.repeat) move(-1); }
     else if (e.code === 'KeyB') hideLyric();

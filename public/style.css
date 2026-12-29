@@ -436,3 +436,6 @@ body{--foot:0px!important}
 @media(orientation:landscape) and (max-height:500px){.live .now{--nh:calc(100dvh - var(--top) - var(--sig) - 66px)}.live .jump,.live .jump:has(>.cams:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}}
 @media(orientation:landscape) and (max-height:500px){.live .now>.meta{display:none}}
 @media(min-width:700px) and (max-width:1000px){.bar .stat{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.bar .tabs button{padding:0 11px}.today{max-width:20vw}}
+
+@media(min-width:700px) and (max-width:1240px){.bar .pc{padding:0 10px;font-size:14px}}
+@media(hover:hover) and (pointer:fine) and (min-width:700px) and (max-width:1240px){.bar .stat{display:none}.today{font-size:20px;max-width:18vw}}
