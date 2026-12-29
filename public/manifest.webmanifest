@@ -1,0 +1,12 @@
+{
+  "id": "/", "name": "Praise Lyric", "short_name": "Praise Lyric",
+  "description": "찬양 가사를 나누고 팀원 화면을 함께 넘기는 앱",
+  "lang": "ko", "start_url": "/", "scope": "/",
+  "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "any",
+  "background_color": "#2b1d4f", "theme_color": "#2b1d4f",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

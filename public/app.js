@@ -20,11 +20,27 @@ const pics = (() => {
   const run = async (mode, f) => { try { const d = await open(); return await new Promise((ok, no) => { const q = f(d.transaction('pics', mode).objectStore('pics')); q.onsuccess = () => ok(q.result); q.onerror = no; }); } catch { return null; } };
   return { get: k => run('readonly', s => s.get(k)), put: (k, v) => run('readwrite', s => s.put(v, k)), del: k => run('readwrite', s => s.delete(k)) };
 })();
+const toastEl = document.getElementById('toast');
 let toastT;
 function toast(msg, act, fn) {
-  const t = document.getElementById('toast');
+  const t = toastEl; ([...document.querySelectorAll('dialog[open]')].pop() || document.body).append(t); // 창이 열려 있으면 그 위에 보이게
   t.replaceChildren(h('span', { style: 'padding-right:8px' }, msg), ...(act ? [h('button', { onclick: () => { t.className = ''; fn(); } }, act)] : []));
   t.className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', act ? 6000 : 2600);
+}
+
+/* ---------- 홈 화면 앱 ---------- */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+const installed = () => navigator.standalone || ['fullscreen', 'standalone'].some(m => matchMedia(`(display-mode:${m})`).matches && !document.fullscreenElement);
+let askInstall = null, onInstall = () => {};
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); askInstall = e; onInstall(); });
+addEventListener('appinstalled', () => { askInstall = null; onInstall(); toast('홈 화면에 추가했어요.'); });
+async function install() {
+  if (askInstall) { const e = askInstall; askInstall = null; e.prompt(); return; }
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), inApp = /KAKAOTALK|NAVER|Instagram|FBAN|Line\//i.test(navigator.userAgent), had = store.get('praise.lead');
+  const steps = inApp ? ['이 창은 다른 앱 안에서 열린 창이라 추가할 수 없어요.', '메뉴에서 “다른 브라우저로 열기”를 누르세요.', '사파리나 크롬에서 다시 “홈 화면에 추가”를 누르세요.']
+    : ios ? ['사파리에서 공유 버튼(네모에서 위로 나가는 화살표)을 누르세요.', '“홈 화면에 추가”를 누르세요.', '오른쪽 위 “추가”를 누르면 끝입니다.', ...(had ? ['홈 화면 앱은 사파리와 저장 공간이 따로입니다. 지금 목록을 옮기려면 사파리의 공유 > PC에서 넘기기에서 6자리 번호를 받아 앱에 입력하세요.'] : [])]
+    : ['브라우저 메뉴(점 세 개)를 누르세요.', '“홈 화면에 추가” 또는 “앱 설치”를 누르세요.'];
+  const d = h('dialog', { className: 'sheet', onclose: () => d.remove() }, h('h2', {}, '홈 화면에 추가'), h('ol', {}, steps.map(t => h('li', {}, t))), h('button', { className: 'main', onclick: () => d.close() }, '확인')); document.body.append(d); d.showModal();
 }
 
 /* ---------- 연결 ---------- */
@@ -33,7 +49,7 @@ function connect(code, role, on) {
   const open = () => {
     es?.close(); last = Date.now();
     es = new EventSource(`/api/rooms/${code}/stream?role=${role}`);
-    for (const ev of ['state', 'pos', 'count', 'wait', 'bg', 'sig', 'hb']) es.addEventListener(ev, e => {
+    for (const ev of ['state', 'pos', 'count', 'wait', 'bg', 'sig', 'lib', 'hb']) es.addEventListener(ev, e => {
       last = Date.now(); on.line(true); on[ev]?.(JSON.parse(e.data));
     });
     es.onerror = () => { on.line(false); if (es.readyState === 2) last = Math.min(last, Date.now() - 37000); };
@@ -144,6 +160,7 @@ function fit(box, song, page, scale, big) {
 /* ---------- 첫 화면 ---------- */
 function home() {
   const input = h('input', { id: 'code', inputMode: 'numeric', maxLength: 6, autocomplete: 'off', placeholder: '00000' });
+  const last = store.get('praise.last'), add = h('button', { onclick: install }, '홈 화면에 추가'); add.hidden = installed(); onInstall = () => { add.hidden = installed(); };
   const enter = h('button', { className: 'rose' }, '가사 보기');
   input.addEventListener('input', () => { enter.textContent = input.value.replace(/\D/g, '').length === 6 ? 'PC 연결하기' : '가사 보기'; });
   const mine = store.get('praise.lead');
@@ -158,21 +175,23 @@ function home() {
     e.target.disabled = true;
     try {
       const r = await fetch('/api/rooms', { method: 'POST' }); if (!r.ok) throw 0;
-      store.set('praise.lead', { ...await r.json(), songs: [], pos: { song: 0, page: 0, blank: false } });
+      store.set('praise.lead', { ...await r.json(), songs: [], rev: 1, pos: { song: 0, page: 0, blank: false } });
       location.href = '/lead';
     } catch { e.target.disabled = false; toast('서버에 연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'); }
   };
   app.replaceChildren(h('main', { className: 'home' },
-    h('div', {}, h('h1', {}, '함께 넘기는 찬양 가사'), h('p', {}, '팀장이 넘기면 모두의 화면이 같이 넘어갑니다.')),
+    h('div', {}, h('h1', {}, 'Praise Lyric'), h('p', {}, '팀장이 넘기면 모두의 찬양 가사가 같이 넘어갑니다.')),
     h('form', { onsubmit: e => { e.preventDefault(); const v = input.value.replace(/\D/g, ''); v.length === 5 ? location.href = '/' + v : v.length === 6 ? pair(v) : toast('번호 5자리나 PC 연결 번호 6자리를 입력해 주세요.'); } },
       h('label', {}, '팀장 화면에 보이는 번호', input), enter,
-      h('button', { type: 'button', className: 'line', onclick: () => { const v = input.value.replace(/\D/g, ''); v.length === 5 ? location.href = `/${v}/board` : toast('방 번호 5자리를 입력해 주세요.'); } }, '연주자용 싱크보드 보기')),
+      h('button', { type: 'button', className: 'line', onclick: () => { const v = input.value.replace(/\D/g, ''); v.length === 5 ? location.href = `/${v}/board` : toast('방 번호 5자리를 입력해 주세요.'); } }, '연주자용 싱크보드 보기'),
+      last && !mine && h('button', { type: 'button', className: 'line', onclick: () => { location.href = last; } }, `지난번 방 ${last.match(/\d{5}/)} 다시 열기`)),
     mine && h('div', { className: 'homeqr' }, [['싱어: 가사', ''], ['연주자: 싱크보드', '/board']].map(([t, p]) => h('figure', {}, qrSvg(location.origin + '/' + mine.code + p), h('figcaption', {}, t)))),
-    h('div', { className: 'leadbox' }, h('button', { onclick: start }, mine ? '내 찬양 목록 이어서 하기' : '팀장으로 시작하기'), h('p', { style: 'font-size:14px' }, '휴대폰에서 진행하던 목록을 PC로 가져오려면 PC 연결 번호 6자리를 입력하세요.'))));
+    h('div', { className: 'leadbox' }, h('button', { onclick: start }, mine ? '내 찬양 목록 이어서 하기' : '팀장으로 시작하기'), add, h('p', { style: 'font-size:14px' }, '휴대폰에서 진행하던 목록을 PC로 가져오려면 PC 연결 번호 6자리를 입력하세요.'))));
 }
 
 /* ---------- 팀원 화면 ---------- */
 function viewer(code, screen) {
+  if (!screen) store.set('praise.last', '/' + code);
   let look = NOLOOK, songs = [], pos = { song: 0, page: 0, blank: false }, waiting = true, timer;
   const pref = store.get('praise.view') || { scale: 1, light: false };
   const bg = BG.layer(id => `/api/rooms/${code}/bg/${id}`);
@@ -230,6 +249,7 @@ function viewer(code, screen) {
 function board(code) {
   document.title = '싱크보드 ' + code;
   const key = location.hash.match(/^#([0-9a-f]{20})$/)?.[1]; // 있으면 인도자, 없으면 연주자(보기만)
+  store.set('praise.last', `/${code}/board` + location.hash);
   let songs = [], pos = { song: 0, page: 0 }, waiting = true, sig = null, padKey = '';
   const lost = h('div', { className: 'lost', hidden: true }, '연결이 끊겼어요. 다시 연결하는 중…');
   const title = h('h1'), tone = h('b', { className: 'tone' }), parts = h('ol', { className: 'parts' }), after = h('p', { className: 'after' });
@@ -287,11 +307,31 @@ function leader() {
   }
   if (!S) return location.replace('/');
   S.look = { ...NOLOOK, ...S.look }; useLook(S.look);
-  const urlOf = id => `/api/rooms/${S.code}/bg/${id}`, liveBg = BG.layer(urlOf), testBg = BG.layer(urlOf), auth = { 'X-Leader-Key': S.key };
+  const auth = { 'X-Leader-Key': S.key }, urlOf = id => `/api/rooms/${S.code}/bg/${id}`, liveBg = BG.layer(urlOf), testBg = BG.layer(urlOf);
   let scope = 'all', screens = 0, boards = 0, sig = null, began = Date.now();
   let tab = S.songs.length ? 'live' : 'edit', sel = 0, online = false, count = 0, busy = false, wantSongs = !!S.dirty, wantPos = false, retry;
   const keep = () => store.set('praise.lead', S);
-  keep(); hold();
+  keep(); hold(); navigator.storage?.persist?.().catch(() => {});
+
+  /* 찬양 보관함: 오늘 목록에 넣은 곡은 자동으로 보관된다 */
+  const lib = new Map(); let libOk = false, needLib = false, libT, fresh = new Map(), sendT, onLib = () => {};
+  const FIELDS = ['title', 'key', 'lyrics', 'lines', 'bg'];
+  const saveLib = () => { clearTimeout(libT); libT = setTimeout(async () => { if (libOk && await pics.put('praise.lib', [...lib.values()]) == null) toast('이 기기에 보관함을 저장하지 못했어요. 저장 공간을 확인해 주세요.'); }, 300); };
+  const post = b => fetch(`/api/rooms/${S.code}/lib`, { method: 'POST', headers: auth, body: JSON.stringify({ by: me, ...b }) });
+  function putLib(s) { s.updated = Math.max(Date.now(), (lib.get(s.id)?.updated || 0) + 1); const c = LIB.clean(s); lib.set(c.id, c); fresh.set(c.id, c); saveLib(); clearTimeout(sendT); sendT = setTimeout(() => { const songs = [...fresh.values()]; fresh.clear(); post({ songs }).catch(() => {}); }, 800); }
+  function takeLib(list) { if (LIB.merge(lib, list).length) { saveLib(); onLib(); } }
+  async function syncLib() { if (!libOk) { needLib = true; return; } try { const r = await post({ songs: [...lib.values()], all: true }); if (r.ok) takeLib((await r.json()).songs); else if (r.status === 404) needLib = true; } catch {} }
+  function shelve() {
+    if (!libOk) return; const seen = new Set();
+    for (const s of S.songs) {
+      if (!s.lib) s.lib = s.lyrics === EX.lyrics ? '-' : s.id;
+      if (s.lib === '-' || seen.has(s.lib) || !(s.title.trim() || s.lyrics.trim())) continue; seen.add(s.lib);
+      const old = lib.get(s.lib); if (old?.deleted) continue;
+      if (!old || FIELDS.some(k => (s[k] || '') !== (old[k] || ''))) putLib({ ...old, ...Object.fromEntries(FIELDS.map(k => [k, s[k]])), id: s.lib, used: old?.used || Date.now() });
+    }
+  }
+  const twins = s => { for (const x of S.songs) if (x !== s && s.lib && s.lib !== '-' && x.lib === s.lib) for (const k of FIELDS) x[k] = s[k]; }; // 같은 곡을 두 번 넣었을 때 함께 고친다
+  pics.get('praise.lib').then(a => { LIB.merge(lib, a || []); libOk = true; shelve(); keep(); if (needLib) { needLib = false; syncLib(); } onLib(); });
 
   // 한 번에 하나씩, 항상 최신 상태만 보낸다 (빠르게 눌러도 순서가 섞이지 않음)
   async function push() {
@@ -299,7 +339,7 @@ function leader() {
     busy = true; clearTimeout(retry); const full = wantSongs; wantSongs = wantPos = false;
     let ok = false;
     try {
-      const r = await fetch('/api/rooms/' + S.code, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Leader-Key': S.key }, body: JSON.stringify({ by: me, pos: S.pos, songs: full ? S.songs : undefined, look: full ? S.look : undefined }), signal: AbortSignal.timeout?.(8000) });
+      const r = await fetch('/api/rooms/' + S.code, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Leader-Key': S.key }, body: JSON.stringify({ by: me, pos: S.pos, songs: full ? S.songs : undefined, look: full ? S.look : undefined, rev: S.rev }), signal: AbortSignal.timeout?.(8000) });
       if (r.ok) { ok = true; const j = await r.json(); if (full && j.missing?.length) resend(j.missing); }
       else if (r.status === 404) { wantSongs = true; ok = true; }
       else if (r.status === 403) { busy = false; toast('이 번호를 다른 팀이 쓰고 있어요.', '새 번호 받기', newCode); return; }
@@ -313,7 +353,7 @@ function leader() {
   async function resend(ids) { for (const id of ids) { const b = await pics.get(id); if (b) await upload(b).catch(() => {}); } }
   async function hold() { for (const id of S.look.imgs) if (!await pics.get(id)) try { const r = await fetch(urlOf(id)); if (r.ok) await pics.put(id, await r.blob()); } catch {} }
   let typing;
-  const changed = (delay = 0) => { S.dirty = true; keep(); clearTimeout(typing); typing = setTimeout(() => { wantSongs = true; push(); }, delay); };
+  const changed = (delay = 0) => { S.dirty = true; S.rev = Math.max(Date.now(), (S.rev || 0) + 1); shelve(); keep(); clearTimeout(typing); typing = setTimeout(() => { wantSongs = true; push(); }, delay); };
   const go = p => { if (!p) return; S.pos = p; wantPos = true; S.dirty = true; keep(); push(); drawLive(); };
   async function newCode() {
     try { const r = await fetch('/api/rooms', { method: 'POST' }); if (!r.ok) throw 0; Object.assign(S, await r.json(), { dirty: true }); keep(); location.reload(); }
@@ -392,7 +432,7 @@ function leader() {
     c.getContext('2d').drawImage(m, 0, 0, c.width, c.height); return new Promise(ok => c.toBlob(ok, 'image/jpeg', .86));
   }
   const setBg = id => {
-    if (scope === 'all') S.look.bg = id; else { const s = S.songs.find(x => x.id === scope); if (s) s.bg = id; }
+    if (scope === 'all') S.look.bg = id; else { const s = S.songs.find(x => x.id === scope); if (s) { s.bg = id; twins(s); } }
     if (BG.presets[id]) S.look.dim = BG.presets[id].dim; else if (BG.isImg(id)) S.look.dim = Math.max(35, S.look.dim);
     changed(); drawBg();
   };
@@ -459,36 +499,86 @@ function leader() {
     S.pos = i < 0 ? { song: at(null, S.pos.song), page: 0, blank: S.pos.blank } : { ...S.pos, song: i };
     sel = at(picked, sel); changed(); drawEdit();
   }
+  function dragSong(e, ul) {
+    const li = e.currentTarget.closest('li'), g = e.currentTarget; if (e.button) return; e.preventDefault(); g.setPointerCapture(e.pointerId); li.classList.add('drag');
+    // 잡은 줄은 그대로 두고 옆 줄을 옮긴다 (잡은 줄을 옮기면 터치가 끊긴다)
+    const move = ev => { const pr = li.previousElementSibling, nx = li.nextElementSibling, mid = q => { const b = q.getBoundingClientRect(); return b.top + b.height / 2; }; if (pr && ev.clientY < mid(pr)) li.after(pr); else if (nx && ev.clientY > mid(nx)) li.before(nx); };
+    const end = () => { g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', end); g.removeEventListener('pointercancel', end); const ids = [...ul.children].map(c => c.getAttribute('data-id')); if (ids.join() === S.songs.map(x => x.id).join()) li.classList.remove('drag'); else rearrange(() => S.songs.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))); };
+    g.addEventListener('pointermove', move); g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+  }
+
+  /* 보관함 창 */
+  const webUrl = q => 'https://www.google.com/search?q=' + encodeURIComponent(q.trim() + ' 찬양 가사');
+  const libDlg = h('dialog', { className: 'lib', onclose: () => { onLib = () => {}; if (tab === 'edit') drawEdit(); }, onclick: e => { if (e.target === libDlg) libDlg.close(); } }); app.append(libDlg);
+  function fromLib(it) {
+    const same = S.songs.length; S.songs.push({ ...Object.fromEntries(FIELDS.map(k => [k, it[k]])), bg: BG.isImg(it.bg) && !S.look.imgs.includes(it.bg) ? '' : it.bg, id: uid(), lib: it.id }); sel = same;
+    putLib({ ...it, bg: S.songs[same].bg, used: Date.now() }); changed();
+  }
+  async function importFiles(files) {
+    let n = 0, bad = 0;
+    for (const f of files) try {
+      if (/\.pptx$/i.test(f.name)) { const lyrics = await LIB.readPptx(await f.arrayBuffer()); if (!lyrics) throw 0; putLib({ id: uid(), title: f.name.normalize('NFC').replace(/\.pptx$/i, ''), key: '', lyrics, lines: 8, bg: '', used: Date.now() }); n++; }
+      else { const d = JSON.parse(await f.text()); if (d.app !== 'praise-lyric') throw 0; const got = LIB.merge(lib, d.songs); n += got.length; for (const g of got) fresh.set(g.id, g); saveLib(); syncLib(); if (!got.length) toast('이미 모두 보관함에 있는 곡이에요.'); }
+    } catch { bad++; }
+    if (bad) toast(`${bad}개 파일은 읽지 못했어요. Praise Lyric 백업 파일이나 글자가 들어 있는 .pptx만 됩니다.`); else if (n) toast(`${n}곡을 보관함에 넣었어요.`);
+    onLib();
+  }
+  async function backup() {
+    const songs = [...lib.values()].filter(x => !x.deleted), d = new Date(), name = `praise-lyric-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+    const f = new File([JSON.stringify({ app: 'praise-lyric', v: 1, songs })], name, { type: 'application/json' });
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => {});
+    const a = h('a', { href: URL.createObjectURL(f), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast(`${songs.length}곡을 파일로 저장했어요.`);
+  }
+  function openLib() {
+    const q = h('input', { id: 'libq', type: 'search', placeholder: '제목, 가사, 초성(ㄴㄱㅌㅇ)', 'aria-label': '보관함 검색', autocomplete: 'off', enterKeyHint: 'search' }), res = h('ul', { className: 'found' }), info = h('p', { className: 'mute', role: 'status' });
+    const file = h('input', { type: 'file', id: 'libfile', multiple: true, hidden: true, accept: '.json,.pptx,application/json,application/vnd.openxmlformats-officedocument.presentationml.presentation', onchange: e => { const a = [...e.target.files]; e.target.value = ''; importFiles(a); } });
+    const draw = () => {
+      const all = [...lib.values()].filter(x => !x.deleted).length, hit = LIB.search([...lib.values()], q.value), t = q.value.trim();
+      info.textContent = !all ? '아직 보관한 곡이 없어요. 새로 쓴 곡은 자동으로 여기에 보관됩니다.' : t ? `${hit.length}곡을 찾았어요.` : `모두 ${all}곡, 최근에 부른 순서`;
+      res.replaceChildren(...hit.slice(0, 100).map(it => { const n = S.songs.filter(x => x.lib === it.id).length; return h('li', {},
+        h('div', {}, h('b', {}, titleOf(it) + (it.key ? ` (${it.key})` : '')), h('small', {}, (splitLyrics(it.lyrics, 8)[0]?.lines[0]) || '가사 없음')),
+        h('button', { className: 'bare', 'aria-label': titleOf(it) + ' 보관함에서 지우기', onclick: () => { putLib({ id: it.id, deleted: true }); const held = S.songs.filter(x => x.lib === it.id); for (const x of held) x.lib = '-'; changed(); draw(); toast('보관함에서 지웠어요.', '되돌리기', () => { putLib({ ...it }); for (const x of held) x.lib = it.id; changed(); onLib(); }); } }, '지우기'),
+        h('button', { className: n ? '' : 'main', 'aria-label': titleOf(it) + ' 오늘 목록에 넣기', onclick: () => { fromLib(it); draw(); } }, n ? '한 번 더' : '넣기')); }),
+        ...(t && !hit.some(x => x.title.trim() === t) ? [h('li', { className: 'make' }, h('button', { onclick: () => { libDlg.close(); add({ title: t }); document.getElementById('lyrics')?.focus(); } }, `‘${t}’ 새로 쓰기`), h('a', { href: webUrl(t), target: '_blank', rel: 'noopener' }, '웹에서 가사 찾기'))] : []));
+    };
+    q.addEventListener('input', draw); onLib = draw;
+    libDlg.replaceChildren(h('div', { className: 'lb' }, h('header', {}, h('h2', {}, '찬양 보관함'), h('button', { className: 'bare', onclick: () => libDlg.close() }, '닫기')), q, info, res,
+      h('footer', {}, h('button', { onclick: backup }, '백업 파일 저장'), h('button', { onclick: () => file.click() }, '백업·PPT 불러오기'), file)));
+    draw(); if (!libDlg.open) libDlg.showModal(); if (innerWidth >= 820) q.focus(); else libDlg.querySelector('.bare').blur();
+  }
+
   function drawEdit() {
     const s = S.songs[sel];
-    const list = h('section', {}, h('h2', {}, '오늘 부를 곡'),
-      h('ul', { className: 'songs' }, S.songs.map((x, i) => h('li', { className: i === sel ? 'on' : '' },
-        h('button', { className: 'pick', 'aria-current': i === sel, onclick: () => { sel = i; drawEdit(); } }, titleOf(x), h('small', {}, `${pagesOf(x).length}페이지${x.key ? ', ' + x.key : ''}`)),
-        h('button', { className: 'mv', disabled: i === 0, 'aria-label': titleOf(x) + ' 위로', onclick: () => rearrange(() => S.songs.splice(i - 1, 0, S.songs.splice(i, 1)[0])) }, '↑'),
-        h('button', { className: 'mv', disabled: i === S.songs.length - 1, 'aria-label': titleOf(x) + ' 아래로', onclick: () => rearrange(() => S.songs.splice(i + 1, 0, S.songs.splice(i, 1)[0])) }, '↓')))),
-      h('div', { className: 'row' }, h('button', { className: 'main', onclick: () => add() }, '곡 추가'), !S.songs.length && h('button', { onclick: () => add(EX) }, '예시 넣어 보기')));
+    const ul = h('ul', { className: 'songs' }, S.songs.map((x, i) => h('li', { className: i === sel ? 'on' : '', 'data-id': x.id },
+      h('span', { className: 'grip', 'aria-hidden': 'true', title: '끌어서 순서 바꾸기', onpointerdown: e => dragSong(e, ul) }, String(i + 1)),
+      h('button', { className: 'pick', 'aria-current': i === sel, onclick: () => { sel = i; drawEdit(); if (innerWidth < 820) body.querySelector('.fields')?.scrollIntoView(); } }, titleOf(x), h('small', {}, `${pagesOf(x).length}페이지${x.key ? ', ' + x.key : ''}`)),
+      h('button', { className: 'mv', disabled: i === 0, 'aria-label': titleOf(x) + ' 위로', onclick: () => rearrange(() => S.songs.splice(i - 1, 0, S.songs.splice(i, 1)[0])) }, '↑'),
+      h('button', { className: 'mv', disabled: i === S.songs.length - 1, 'aria-label': titleOf(x) + ' 아래로', onclick: () => rearrange(() => S.songs.splice(i + 1, 0, S.songs.splice(i, 1)[0])) }, '↓'))));
+    const list = h('section', {}, h('h2', {}, '오늘 부를 곡'), S.songs.length > 1 && h('p', { className: 'mute' }, '번호를 잡고 끌면 순서가 바뀝니다.'), ul,
+      h('div', { className: 'row' }, h('button', { className: 'main', onclick: openLib }, '보관함에서 찾기'), h('button', { onclick: () => add() }, '새 곡 쓰기'), !S.songs.length && h('button', { onclick: () => add(EX) }, '예시 넣어 보기'),
+        S.songs.length > 1 && h('button', { onclick: () => { const old = S.songs, p = S.pos; S.songs = []; S.pos = { song: 0, page: 0, blank: false }; sel = 0; changed(); drawEdit(); toast('오늘 목록을 비웠어요. 곡은 보관함에 있어요.', '되돌리기', () => { S.songs = old; S.pos = p; changed(); show(tab); }); } }, '목록 비우기')));
     list.append(h('div', { className: 'auto' }, h('label', {}, '모든 곡: 한 페이지에 자동으로', h('select', { id: 'autolines', onchange: e => { resplit(() => { S.look.lines = +e.target.value; }); drawEdit(); } }, [1, 2, 3, 4, 5, 6, 7, 8].map(n => h('option', { value: n, selected: S.look.lines === n }, `${n}줄씩`)))),
       h('label', { className: 'chk' }, h('input', { type: 'checkbox', id: 'breaks', checked: !S.look.join, onchange: e => { resplit(() => { S.look.join = !e.target.checked; }); drawEdit(); } }), '빈 줄이 있으면 거기서도 나누기')));
-    if (!s) return body.replaceChildren(h('div', { className: 'edit' }, list, h('div', { className: 'empty' }, h('p', {}, '곡을 추가하고 가사를 붙여 넣으면 페이지로 나뉘어요.'))));
+    if (!s) return body.replaceChildren(h('div', { className: 'edit' }, list, h('div', { className: 'empty' }, h('p', {}, '새 곡을 쓰거나 보관함에서 찾아 넣으세요. 가사는 자동으로 페이지로 나뉘고 보관됩니다.'))));
     const head = h('h3', { 'aria-live': 'polite' }), grid = h('div', { className: 'pages' });
-    const small = list.querySelectorAll('.pick')[sel];
+    const small = list.querySelectorAll('.pick')[sel], web = h('a', { className: 'web', target: '_blank', rel: 'noopener' }, '웹에서 가사 찾기');
     const refresh = () => {
-      const p = pagesOf(s); head.textContent = `${p.length}페이지로 나뉘었어요`;
+      web.href = webUrl(s.title); web.hidden = !s.title.trim() || !!s.lyrics.trim(); const p = pagesOf(s); head.textContent = `${p.length}페이지로 나뉘었어요`;
       small.replaceChildren(titleOf(s), h('small', {}, `${p.length}페이지${s.key ? ', ' + s.key : ''}`));
       grid.replaceChildren(...p.map((g, i) => h('div', { className: 'pg' }, h('i', {}, h('span', {}, g.label), h('span', {}, String(i + 1))), ...g.lines.map(l => h('div', {}, l)))));
     };
-    const field = k => e => { s[k] = e.target.value; refresh(); changed(400); };
-    const seg = h('div', { className: 'seg', role: 'group', 'aria-label': '한 페이지에 보일 줄 수' }, [0, 1, 2, 3, 4, 5, 6, 8].map(n => h('button', { 'aria-pressed': (s.lines || 0) === n, onclick: e => { const b = e.currentTarget; resplit(() => { s.lines = n; }); for (const c of seg.children) c.setAttribute('aria-pressed', c === b); refresh(); } }, n ? String(n) : '자동')));
+    const field = k => e => { s[k] = e.target.value; twins(s); refresh(); changed(400); };
+    const seg = h('div', { className: 'seg', role: 'group', 'aria-label': '한 페이지에 보일 줄 수' }, [0, 1, 2, 3, 4, 5, 6, 8].map(n => h('button', { 'aria-pressed': (s.lines || 0) === n, onclick: e => { const b = e.currentTarget; resplit(() => { s.lines = n; twins(s); }); for (const c of seg.children) c.setAttribute('aria-pressed', c === b); refresh(); } }, n ? String(n) : '자동')));
     body.replaceChildren(h('div', { className: 'edit' }, list, h('section', { className: 'fields' },
       h('div', { className: 'row' }, h('label', { className: 'grow' }, '곡 제목', h('input', { id: 'title', value: s.title, maxLength: 120, oninput: field('title') })), h('label', { className: 'small' }, '키', h('input', { id: 'key', value: s.key, maxLength: 20, oninput: field('key') }))),
-      h('label', {}, '가사', h('textarea', { id: 'lyrics', maxLength: 20000, value: s.lyrics, oninput: field('lyrics'), placeholder: '가사를 붙여 넣으세요.' })),
+      h('label', {}, '가사', h('textarea', { id: 'lyrics', maxLength: 20000, value: s.lyrics, oninput: field('lyrics'), placeholder: '가사를 붙여 넣으세요.' })), web,
       h('p', { className: 'mute' }, '“---”만 적은 줄을 넣으면 그 자리에서 항상 페이지가 나뉩니다. “1절”, “후렴”처럼 한 줄로 쓰면 가사 대신 구간 이름이 됩니다.'),
       h('div', {}, h('b', { style: 'font-size:14px' }, '이 곡만 줄 수 바꾸기'), seg),
       h('div', {}, head, grid),
       h('div', { className: 'row' }, h('button', { onclick: () => {
         const i = sel, gone = S.songs[i], old = { ...S.pos }; rearrange(() => S.songs.splice(i, 1));
-        toast(`‘${titleOf(gone)}’ 곡을 지웠어요.`, '되돌리기', () => { rearrange(() => S.songs.splice(i, 0, gone)); S.pos = old; sel = i; changed(); show(tab); });
-      } }, '이 곡 지우기')))));
+        toast(`‘${titleOf(gone)}’ 곡을 뺐어요.`, '되돌리기', () => { rearrange(() => S.songs.splice(i, 0, gone)); S.pos = old; sel = i; changed(); show(tab); });
+      } }, '오늘 목록에서 빼기')))));
     refresh();
   }
 
@@ -525,7 +615,7 @@ function leader() {
   // 숨긴 상태에서 넘기면 가사가 다시 나타난다
   const move = d => go(step(S.songs, S.pos, d) || (S.pos.blank ? { ...S.pos, blank: false } : null));
   const onKey = e => {
-    if (tab !== 'live' || dlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (tab !== 'live' || dlg.open || libDlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'KeyG') return jump();
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { if (e.repeat) return e.preventDefault(); if ((e.key === ' ' || e.key === 'Enter') && e.target.closest?.('button')) return; e.preventDefault(); move(1); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); if (!e.repeat) move(-1); }
@@ -566,15 +656,19 @@ function leader() {
     count: d => { count = d.n; screens = d.screens; boards = d.boards; stat(); drawInfo(); },
     sig: d => { const isNew = d.text && d.id !== sig?.id; sig = d.text ? { ...d, at: Date.now() - d.ago } : null; if (isNew) { panel.hidden = false; panel.classList.remove('pop'); void panel.offsetWidth; panel.classList.add('pop'); } else if (!d.text && innerWidth < 820) panel.hidden = true; drawSig(); },
     bg: d => { liveBg.retry(d.id); testBg.retry(d.id); },
-    wait: () => { if (S.songs.length) { wantSongs = true; push(); } },
+    wait: () => { needLib = true; if (S.songs.length || S.rev) { wantSongs = true; push(); } },
+    lib: d => { if (d.by !== me) takeLib(d.songs); },
     state: d => {
+      if (!d.by || needLib) { needLib = false; syncLib(); }
       if (d.by === me) return;
-      if (!d.by && S.dirty) { wantSongs = true; return push(); } // 끊긴 동안 바꾼 내용을 먼저 반영
+      // 새로 연결됐을 때는 더 나중에 고친 쪽을 따른다 (오래된 기기가 새 목록을 덮지 않게)
+      if (!d.by && (S.rev || 0) > (d.rev || 0)) { wantSongs = true; return push(); }
+      if (!d.by && S.dirty) { if ((S.rev || 0) === (d.rev || 0)) { wantPos = true; return push(); } S.dirty = wantSongs = wantPos = false; }
       const typingNow = body.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
       if (!d.by && JSON.stringify([d.songs, d.pos, d.look]) === JSON.stringify([S.songs, S.pos, S.look])) return;
       if (S.dirty) return;
       const first = !S.songs.length && d.songs.length && !typingNow;
-      S.songs = d.songs; S.pos = d.pos; S.look = { ...NOLOOK, ...d.look }; useLook(S.look); hold(); sel = Math.max(0, Math.min(sel, S.songs.length - 1)); keep();
+      S.rev = d.rev; S.songs = d.songs; S.pos = d.pos; S.look = { ...NOLOOK, ...d.look }; useLook(S.look); hold(); sel = Math.max(0, Math.min(sel, S.songs.length - 1)); keep();
       if (first) show('live'); else if (tab !== 'edit') draw(); else if (typingNow) toast('다른 기기에서 곡 목록을 바꿨어요.', '새로 보기', drawEdit); else drawEdit();
     },
     pos: d => { if (d.by === me || S.dirty) return; S.pos = { song: d.song, page: d.page, blank: d.blank }; keep(); drawLive(); }

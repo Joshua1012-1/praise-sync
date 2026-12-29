@@ -1,12 +1,15 @@
 // 외부 패키지 없이 동작하는 실시간 서버 (Server-Sent Events)
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { clean, merge } = require('./public/library.js');
 const PUB = path.join(__dirname, 'public');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const VER = fs.readdirSync(PUB).sort().reduce((h, f) => h.update(f).update(fs.readFileSync(path.join(PUB, f))), crypto.createHash('sha256')).digest('hex').slice(0, 12);
+const MAX_LIB = 4_000_000, MAX_LIB_TOTAL = 120_000_000; // 찬양 보관함 한도
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const MAX_IMG = 8 * 1024 * 1024, MAX_IMGS = 8, MAX_IMG_TOTAL = 160 * 1024 * 1024; // 배경 사진·GIF 한도
 const MAX_BODY = 400_000, MAX_ROOMS = 3000, MAX_STREAMS = 300, TTL = 24 * 3600e3;
 const rooms = new Map();   // code -> {key, songs, pos, look, imgs, touched}
 const pins = new Map();    // PC 연결 번호 -> {code, key, exp}
-let imgTotal = 0, misses = [];
+let libTotal = 0, imgTotal = 0, misses = [];
 const streams = new Map(); // code -> Set({res, role})
 
 const json = (res, code, body) => {
@@ -19,7 +22,7 @@ const boardKey = key => crypto.createHash('sha256').update(key + ':board').diges
 const sigOut = r => r.sig ? { ...r.sig, at: undefined, ago: Date.now() - r.sig.at } : { text: '' };
 const count = code => { const a = [...(streams.get(code) || [])]; return { n: a.filter(s => s.role === 'view').length, screens: a.filter(s => s.role === 'screen').length, boards: a.filter(s => s.role === 'board').length }; };
 const dropImg = (r, id) => { const i = r.imgs.get(id); if (i) { imgTotal -= i.data.length; r.imgs.delete(id); } };
-const newRoom = key => ({ key, songs: [], pos: cleanPos(), look: cleanLook(), imgs: new Map(), touched: Date.now() });
+const newRoom = key => ({ key, songs: [], pos: cleanPos(), look: cleanLook(), imgs: new Map(), lib: new Map(), libSize: 0, rev: 0, touched: Date.now() });
 const between = (v, lo, hi, d) => Number.isInteger(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanLook = l => ({ lines: between(l?.lines, 1, 8, 4), join: !!l?.join, size: between(l?.size, 40, 160, 100), lh: between(l?.lh, 100, 220, 142), ls: between(l?.ls, -8, 30, 0), pos: /^[tmb][lcr]$/.test(l?.pos) ? l.pos : 'mc', bg: str(l?.bg, 40), font: str(l?.font, 20), dim: Math.min(80, int(l?.dim)), imgs: [...new Set((Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)))].slice(0, MAX_IMGS) });
 // 파일 이름이 아니라 실제 내용으로 그림인지 확인한다
@@ -28,7 +31,7 @@ const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 const int = v => Number.isInteger(v) && v >= 0 && v < 10000 ? v : 0;
 const cleanPos = p => ({ song: int(p?.song), page: int(p?.page), blank: !!p?.blank });
 const cleanSongs = a => a.slice(0, 80).map(s => ({
-  id: str(s?.id, 40), title: str(s?.title, 120), key: str(s?.key, 20), bg: str(s?.bg, 40),
+  id: str(s?.id, 40), title: str(s?.title, 120), key: str(s?.key, 20), bg: str(s?.bg, 40), lib: str(s?.lib, 40),
   lines: Math.min(8, int(s?.lines)), lyrics: str(s?.lyrics, 20000)
 }));
 const same = (a, b) => {
@@ -63,7 +66,7 @@ async function handle(req, res) {
     if (!hit || hit.exp < now) { misses.push(now); return json(res, 404, { error: 'pin' }); }
     return json(res, 200, { code: hit.code, key: hit.key });
   }
-  const pm = p.match(/^\/api\/rooms\/(\d{5})\/(pair|bg|board|signal)(?:\/([0-9a-f]{16}))?$/);
+  const pm = p.match(/^\/api\/rooms\/(\d{5})\/(pair|bg|board|signal|lib)(?:\/([0-9a-f]{16}))?$/);
   if (pm) {
     const r = rooms.get(pm[1]);
     if (pm[2] === 'bg' && pm[3] && req.method === 'GET') {
@@ -82,6 +85,15 @@ async function handle(req, res) {
     }
     if (!same(r.key, String(req.headers['x-leader-key'] || ''))) return json(res, 403, { error: 'key' });
     if (pm[2] === 'board') { if (url.searchParams.has('clear')) { r.sig = null; cast(pm[1], 'sig', sigOut(r), ['lead', 'board']); } return json(res, 200, { key: boardKey(r.key) }); }
+    if (pm[2] === 'lib') {
+      // 팀장 기기끼리 보관함을 맞춘다. 서버에는 잠시만 있고, 실제 보관은 각 기기가 한다.
+      const b = JSON.parse((await raw(req, MAX_LIB)).toString() || '{}'), mine = new Map((Array.isArray(b.songs) ? b.songs : []).map(clean).filter(Boolean).map(x => [x.id, x]));
+      const size = [...mine.values()].reduce((n, x) => n + (x.updated > (r.lib.get(x.id)?.updated || -1) ? JSON.stringify(x).length - (r.lib.has(x.id) ? JSON.stringify(r.lib.get(x.id)).length : 0) : 0), 0);
+      if (r.libSize + size > MAX_LIB || libTotal + size > MAX_LIB_TOTAL) return json(res, 507, { error: 'full' });
+      const got = merge(r.lib, [...mine.values()]); r.libSize += size; libTotal += size; r.touched = Date.now();
+      if (got.length) cast(pm[1], 'lib', { songs: got, by: str(b.by, 40) }, ['lead']);
+      return json(res, 200, { songs: b.all ? [...r.lib.values()].filter(x => x.updated > (mine.get(x.id)?.updated || -1)) : [] });
+    }
     if (pm[2] === 'pair') {
       for (const [k, v] of pins) if (v.exp < Date.now() || v.code === pm[1]) pins.delete(k);
       let pin; do pin = String(crypto.randomInt(100000, 1000000)); while (pins.has(pin));
@@ -105,7 +117,7 @@ async function handle(req, res) {
     const s = { res, role: ['lead', 'screen', 'board'].find(x => x === url.searchParams.get('role')) || 'view' };
     set.add(s);
     const r = rooms.get(code);
-    if (r) { r.touched = Date.now(); send(res, 'state', { songs: r.songs, pos: r.pos, look: r.look }); if (s.role === 'lead' || s.role === 'board') send(res, 'sig', sigOut(r)); } else send(res, 'wait', {});
+    if (r) { r.touched = Date.now(); send(res, 'state', { songs: r.songs, pos: r.pos, look: r.look, rev: r.rev }); if (s.role === 'lead' || s.role === 'board') send(res, 'sig', sigOut(r)); } else send(res, 'wait', {});
     cast(code, 'count', count(code));
     req.on('close', () => { set.delete(s); if (!set.size) streams.delete(code); else cast(code, 'count', count(code)); });
     return;
@@ -123,7 +135,7 @@ async function handle(req, res) {
     }
     r.touched = Date.now(); r.pos = cleanPos(b.pos);
     const by = str(b.by, 40);
-    if (Array.isArray(b.songs)) { r.songs = cleanSongs(b.songs); r.look = cleanLook(b.look); for (const id of [...r.imgs.keys()]) if (!r.look.imgs.includes(id)) dropImg(r, id); cast(code, 'state', { songs: r.songs, pos: r.pos, look: r.look, by }); }
+    if (Array.isArray(b.songs)) { r.songs = cleanSongs(b.songs); r.look = cleanLook(b.look); r.rev = Number.isSafeInteger(b.rev) && b.rev > 0 ? b.rev : 0; for (const id of [...r.imgs.keys()]) if (!r.look.imgs.includes(id)) dropImg(r, id); cast(code, 'state', { songs: r.songs, pos: r.pos, look: r.look, rev: r.rev, by }); }
     else cast(code, 'pos', { ...r.pos, by });
     return json(res, 200, { ok: true, missing: r.look.imgs.filter(i => !r.imgs.has(i)) });
   }
@@ -131,21 +143,21 @@ async function handle(req, res) {
 
   if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'method' });
   const file = p === '/' || p === '/lead' || /^\/\d{5}(\/(screen|board))?$/.test(p) ? 'index.html' : p.slice(1);
-  if (!/^[\w-]+\.(html|js|css|svg)$/.test(file)) { res.writeHead(302, { Location: '/' }); return res.end(); }
+  if (!/^[\w-]+\.(html|js|css|svg|png|webmanifest)$/.test(file)) { res.writeHead(302, { Location: '/' }); return res.end(); }
   fs.readFile(path.join(PUB, file), (e, data) => {
     if (e) { res.writeHead(404); return res.end('Not found'); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
-    res.end(req.method === 'HEAD' ? undefined : data);
+    res.end(req.method === 'HEAD' ? undefined : file === 'sw.js' ? data.toString().replace('__VER__', VER) : data);
   });
 }
 const server = http.createServer((req, res) => handle(req, res).catch(e => {
-  if (!res.headersSent) json(res, e.status || 500, { error: 'failed' }); else res.end();
+  if (!res.headersSent) json(res, e.status || (e instanceof SyntaxError ? 400 : 500), { error: 'failed' }); else res.end();
 }));
 setInterval(() => {
   for (const set of streams.values()) for (const s of set) send(s.res, 'hb', {});
 }, 15000).unref();
 setInterval(() => {
-  for (const [c, r] of rooms) if (!streams.has(c) && Date.now() - r.touched > TTL) { for (const id of [...r.imgs.keys()]) dropImg(r, id); rooms.delete(c); }
+  for (const [c, r] of rooms) if (!streams.has(c) && Date.now() - r.touched > TTL) { for (const id of [...r.imgs.keys()]) dropImg(r, id); libTotal -= r.libSize; rooms.delete(c); }
 }, 600e3).unref();
 if (require.main === module) server.listen(process.env.PORT || 3000, () => console.log('http://localhost:' + (process.env.PORT || 3000)));
 module.exports = server;
