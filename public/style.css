@@ -383,3 +383,5 @@ body{--foot:0px!important}
 @media(min-width:700px) and (min-height:560px) and (max-height:800px){
  .bgs .side{gap:5px}.bgs .side button,.bgs .side input:not([type=range],[type=checkbox]),.bgs .side select{min-height:36px;padding-block:0}.bgs .side .spots button{min-height:26px;height:26px}.bgs .chk{min-height:28px;font-size:14px}.bgs .side .dials input[type=range]{min-height:24px}.bgs .side .mute{font-size:13px;line-height:1.35}.bgs .side .backs{gap:5px}
 }
+
+.cambox{display:grid;gap:8px}.cambox p,.cambox ol{margin:0}.cambox ol{padding-left:22px;display:grid;gap:4px;font-size:15px}.cambox summary{cursor:pointer;font-weight:600;min-height:36px;align-content:center}

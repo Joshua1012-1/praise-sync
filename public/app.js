@@ -572,6 +572,7 @@ function leader() {
     const look = Object.fromEntries(['size', 'lh', 'ls', 'pos', 'dim', 'font', 'bg', 'theme', 'noTitle', 'noIntro', 'wait'].map(k => [k, S.look[k]]));
     past.push(JSON.stringify({ ...look, songs: Object.fromEntries(S.songs.map(s => [s.id, [s.bg || '', s.size || 0]])) })); if (past.length > 30) past.shift(); undoBtn.disabled = false;
   }
+  const MAC = /Mac/.test(navigator.platform) && !navigator.maxTouchPoints; let camHelp = false;
   let onCam = () => {}; addEventListener('praise-cam', () => { if (tab === 'bg') onCam(); });
   // 글자를 쓰거나 막대를 끄는 동안 화면을 새로 만들면 입력이 끊긴다. 그때는 미리보기만 고치고, 손을 뗀 뒤에 새로 그린다
   let paintBg = () => {}, lateBg = false;
@@ -589,7 +590,14 @@ function leader() {
     const camBox = h('div', { className: 'cambox', hidden: shown !== 'cam' });
     const camUi = async () => {
       if (shown !== 'cam' || !camBox.isConnected) return; const err = BG.cam.error, all = await BG.cam.list();
-      camBox.replaceChildren(!PC ? h('p', {}, '카메라 선택은 회중 화면을 띄운 PC에서 해 주세요.') : err ? h('p', { className: 'bad' }, err === 'NotAllowedError' ? '카메라 사용이 막혀 있어요. 주소창 왼쪽 아이콘에서 카메라를 허용해 주세요.' : err === 'NotReadableError' ? '다른 프로그램이 카메라를 쓰고 있어요. 그 프로그램을 닫아 주세요.' : '연결된 카메라를 찾지 못했어요.') : h('label', {}, '사용할 카메라', h('select', { id: 'camera', onchange: e => BG.cam.pick(e.target.value) }, all.map((d, i) => h('option', { value: d.deviceId, selected: d.deviceId === BG.cam.id() }, d.label || `카메라 ${i + 1}`)))));
+      if (!PC) return camBox.replaceChildren(h('p', {}, '카메라 선택은 회중 화면을 띄운 PC에서 해 주세요.'));
+      const using = BG.cam.using() || BG.cam.id(), phone = all.find(d => /iphone|아이폰/i.test(d.label) && !/desk|데스크/i.test(d.label)), choose = d => { BG.cam.pick(d.deviceId, d.label); };
+      const why = { NotAllowedError: '카메라 사용이 막혀 있어요. 주소창 왼쪽 아이콘에서 카메라를 허용해 주세요.', NotReadableError: '다른 프로그램이 카메라를 쓰고 있어요. 그 프로그램을 닫아 주세요.', Missing: `‘${BG.cam.label()}’ 연결이 끊겼어요. 다시 연결되면 자동으로 나옵니다.` }[err] || '연결된 카메라를 찾지 못했어요.';
+      const list = all.filter(d => d.deviceId), lost = err === 'Missing';
+      camBox.replaceChildren(...[err && h('p', { className: 'bad' }, why),
+        list.length > 0 && h('label', {}, '사용할 카메라', h('select', { id: 'camera', onchange: e => { const d = list.find(x => x.deviceId === e.target.value); if (d) choose(d); } }, lost && h('option', { value: '', selected: true }, `${BG.cam.label()} (연결 끊김)`), list.map((d, i) => h('option', { value: d.deviceId, selected: !lost && d.deviceId === using }, d.label || `카메라 ${i + 1}`)))),
+        phone && phone.deviceId !== using && h('button', { className: 'main', id: 'useiphone', onclick: () => choose(phone) }, '아이폰 카메라로 바꾸기'),
+        MAC && !phone && h('details', { open: camHelp, ontoggle: e => { camHelp = e.target.open; } }, h('summary', {}, '아이폰을 카메라로 쓰려면'), h('ol', {}, ['맥북과 아이폰에 같은 Apple 계정으로 로그인하고, 둘 다 Wi-Fi와 블루투스를 켭니다.', '아이폰에서 설정 → 일반 → AirPlay 및 연속성 → 연속성 카메라를 켭니다.', '아이폰을 잠근 채 가로로 세워 고정합니다. 케이블로 맥북에 꽂으면 더 안정적입니다.', '위 목록에 아이폰이 나오면 고릅니다. 안 나오면 이 화면을 새로고침해 주세요.'].map(t => h('li', {}, t))), h('p', { className: 'mute' }, 'iPhone XR 이후 기종(iOS 16 이상)과 macOS 13 이상에서 됩니다.'))].filter(Boolean));
     };
     onCam = camUi; queueMicrotask(camUi);
     const paint = () => { useLook(S.look); testBg.set(shown, sceneBg(null, wt ? S.look : { ...S.look, bg: shown }, wt)[1]); if (wt) return stg.draw(at, 0, S.look, false, false, 'wait'); const pg = pagesOf(at); at && pg.length ? stg.draw(at, at === S.songs[S.pos.song] ? clampPos(S.songs, S.pos).page : 0, S.look) : stg.draw({ title: '곡 제목', lyrics: '가사가 이렇게\n보여요', lines: 0 }, 0, S.look); };

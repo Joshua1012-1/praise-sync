@@ -100,15 +100,21 @@
   // PC에 연결된 카메라. 한 창에서 한 번만 열고 여러 곳에서 나눠 쓴다. 영상은 이 PC 안에서만 쓰이고 밖으로 보내지 않는다.
   const cam = {
     users: new Set(), stream: null, busy: false, timer: 0, error: '',
+    // 고른 카메라. 브라우저가 번호를 바꿔도 찾을 수 있게 이름도 함께 적어 둔다
     id() { try { return localStorage.getItem('praise.cam') || ''; } catch { return ''; } },
-    pick(v) { try { localStorage.setItem('praise.cam', v); } catch {} cam.restart(); },
+    label() { try { return localStorage.getItem('praise.camname') || ''; } catch { return ''; } },
+    pick(v, name) { try { localStorage.setItem('praise.camname', name || ''); localStorage.setItem('praise.cam', v); } catch {} cam.restart(); },
+    async find() { const all = await cam.list(), d = cam.id(), n = cam.label(); return all.find(x => x.deviceId === d) || (n && all.find(x => x.label === n)) || null; },
+    using() { return cam.stream?.getVideoTracks()[0]?.getSettings().deviceId || ''; },
     async open() {
       if (cam.busy || cam.stream || !cam.users.size) return; cam.busy = true; clearTimeout(cam.timer);
       try {
         const want = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, d = cam.id();
-        try { cam.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: d ? { ...want, deviceId: { exact: d } } : want }); }
-        catch (e) { if (!d || e.name === 'NotAllowedError') throw e; cam.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: want }); }
-        cam.error = ''; const live = cam.stream; live.getVideoTracks()[0].addEventListener('ended', () => { if (cam.stream === live) cam.restart(); });
+        const got = d && await cam.find(), ask = v => navigator.mediaDevices.getUserMedia({ audio: false, video: v });
+        // 고른 카메라가 빠지면 다른 카메라로 바꾸지 않고 기다린다 (노트북 카메라가 갑자기 회중 화면에 나오지 않게)
+        if (d && !got && cam.label()) throw Object.assign(new Error(), { name: 'Missing' });
+        cam.stream = await ask(got ? { ...want, deviceId: { exact: got.deviceId } } : want);
+        cam.error = ''; const live = cam.stream; live.getVideoTracks()[0].addEventListener('ended', () => { if (cam.stream === live) { cam.restart(); dispatchEvent(new Event('praise-cam')); } });
       } catch (e) { cam.stream = null; cam.error = e?.name || 'none'; cam.timer = setTimeout(cam.open, 3000); }
       cam.busy = false; if (!cam.users.size) return cam.close(); for (const v of cam.users) cam.show(v); dispatchEvent(new Event('praise-cam'));
     },
@@ -119,6 +125,10 @@
     drop(v) { cam.users.delete(v); v.srcObject = null; if (!cam.users.size) cam.close(); },
     async list() { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { return []; } }
   };
+  // 자막 화면에서 카메라를 바꾸면 같은 PC의 회중 화면도 따라 바꾼다
+  addEventListener('storage', e => { if (e.key === 'praise.cam' && cam.users.size) cam.restart(); });
+  // 아이폰처럼 나중에 연결된 카메라도 바로 목록에 나오게 한다
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (cam.users.size && !cam.stream) cam.open(); dispatchEvent(new Event('praise-cam')); });
   addEventListener('storage', e => { if (e.key === 'praise.cam' && cam.users.size) cam.restart(); });
 
   // 배경 한 겹. set(id, 어둡기%)으로 바꾼다.
