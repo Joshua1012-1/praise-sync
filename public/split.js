@@ -9,51 +9,62 @@
     return LABEL.test(line) ? line.replace(/^[(<【\s]+|[>】:.\s]+$/g, '').replace(/^([^(]*)\)$/, '$1').trim() : null;
   }
 
-  function chunk(lines, max) {
-    const out = [];
-    for (let i = 0; i < lines.length; i += max) out.push(lines.slice(i, i + max));
-    // 마지막 페이지에 한 줄만 남으면 앞 페이지에서 한 줄을 가져온다
-    const last = out[out.length - 1], prev = out[out.length - 2];
-    if (prev && last.length === 1 && prev.length > 2) last.unshift(prev.pop());
-    return out;
-  }
+  // "12:3,20:2" → 12번째 줄에서 시작하는 페이지는 3줄, 20번째 줄에서 시작하는 페이지는 2줄
+  const readPl = pl => new Map(String(pl || '').split(',').map(x => x.split(':').map(Number)).filter(([a, n]) => a >= 0 && n >= 1 && n <= 8));
+  const writePl = m => [...m].sort((a, b) => a[0] - b[0]).map(x => x.join(':')).join(',');
 
-  // join: 빈 줄에서 나누지 않고 구간 안에서 max줄씩 채운다
-  function splitLyrics(text, max, join) {
-    max = Math.min(8, Math.max(1, Number(max) || 4));
-    const blocks = [];
-    let label = '', used = true, cur = [];
-    const flush = () => { if (cur.length) { blocks.push({ label, lines: cur }); cur = []; used = true; } };
-    const closeLabel = () => { if (!used) blocks.push({ label, lines: [] }); };
+  function sectionsOf(text) {
+    // 구간(이름이나 ---로 나뉨)마다 가사 줄과, 빈 줄이 있던 자리(soft)를 모은다
+    const out = []; let sec = null, gap = false;
+    const open = label => { sec = { label, lines: [], soft: new Set() }; out.push(sec); gap = false; };
+    let named = '';
     for (const raw of String(text || '').replace(/\r\n?/g, '\n').split('\n')) {
       const line = raw.replace(/\s+/g, ' ').trim();
-      if (!line) { flush(); continue; }
-      if (/^[-=]{3,}$/.test(line)) { flush(); blocks.push({ cut: true }); continue; }
+      if (!line) { gap = true; continue; }
+      if (/^[-=]{3,}$/.test(line)) { if (sec && sec.lines.length) sec = null; continue; }
       const l = labelOf(line);
-      if (l !== null) { flush(); closeLabel(); label = l; used = false; continue; }
-      cur.push(line);
+      if (l !== null) { named = l; open(l); sec.named = true; continue; }
+      if (!sec) open(named);
+      if (gap && sec.lines.length) sec.soft.add(sec.lines.length);
+      gap = false; sec.lines.push(line);
     }
-    flush(); closeLabel();
+    return out;
+  }
+  const lyricLines = text => sectionsOf(text).flatMap(x => x.lines);
 
+  // join: 빈 줄에서 나누지 않는다. pl: 페이지별로 직접 정한 줄 수
+  function splitLyrics(text, max, join, pl) {
+    max = Math.min(8, Math.max(1, Number(max) || 4));
+    const secs = sectionsOf(text), own = readPl(pl), pages = [];
     // 인터넷에서 복사하면 줄마다 빈 줄이 끼는 경우가 많다. 그때는 빈 줄을 무시한다.
-    const real = blocks.filter(b => !b.cut && b.lines.length);
-    let list = blocks;
-    if (join || (max > 1 && real.length > 3 && real.every(b => b.lines.length === 1))) {
-      list = [];
-      for (const b of blocks) {
-        const p = list[list.length - 1];
-        if (p && !p.cut && !b.cut && p.label === b.label && p.lines.length && b.lines.length) p.lines.push(...b.lines);
-        else list.push(b.cut ? b : { label: b.label, lines: [...b.lines] });
+    const total = secs.reduce((n, x) => n + x.lines.length, 0), blocks = secs.reduce((n, x) => n + (x.lines.length ? x.soft.size + 1 : 0), 0);
+    if (max > 1 && total > 3 && blocks === total) join = true;
+    let at = 0;
+    for (const { label, lines, soft } of secs) {
+      if (!lines.length) { pages.push({ label, lines: [], at }); continue; }
+      for (let i = 0; i < lines.length;) {
+        const left = lines.length - i, mine = own.get(at + i); let n;
+        if (mine) n = Math.min(mine, left);
+        else {
+          let run = left; if (!join) for (let k = 1; k < left; k++) if (soft.has(i + k)) { run = k; break; }
+          n = run <= max ? run : run - max === 1 && max > 2 ? max - 1 : max; // 한 줄만 외톨이로 남기지 않는다
+        }
+        pages.push({ label, lines: lines.slice(i, i + n), at: at + i, left, own: !!mine }); i += n;
       }
-    }
-    const pages = [];
-    for (const b of list) {
-      if (b.cut) continue;
-      if (!b.lines.length) pages.push({ label: b.label, lines: [] });
-      else for (const lines of chunk(b.lines, max)) pages.push({ label: b.label, lines });
+      at += lines.length;
     }
     return pages;
   }
+  // 가사를 고쳐도 직접 정한 줄 수가 같은 가사를 따라가게 한다
+  function movePl(pl, before, after) {
+    const m = readPl(pl); if (!m.size) return '';
+    const a = lyricLines(before), b = lyricLines(after); let p = 0, q = 0;
+    while (p < a.length && p < b.length && a[p] === b[p]) p++;
+    while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+    const out = new Map(); for (const [k, n] of m) if (k <= p && k < b.length) out.set(k, n); else if (k >= a.length - q) out.set(k + b.length - a.length, n);
+    return writePl(out);
+  }
+  Object.assign(splitLyrics, { readPl, writePl, movePl });
   root.splitLyrics = splitLyrics;
   if (typeof module !== 'undefined') module.exports = { splitLyrics };
 })(typeof window !== 'undefined' ? window : globalThis);

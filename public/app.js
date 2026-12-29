@@ -85,8 +85,8 @@ const RULE = { lines: 4, join: false }; // 모든 곡에 적용되는 나누기 
 const cache = new Map();
 function pagesOf(s) {
   if (!s) return [];
-  const n = s.lines || RULE.lines, k = n + '|' + RULE.join + '|' + s.lyrics;
-  if (!cache.has(k)) { if (cache.size > 300) cache.clear(); cache.set(k, splitLyrics(s.lyrics, n, RULE.join)); }
+  const n = s.lines || RULE.lines, k = n + '|' + RULE.join + '|' + (s.pl || '') + '|' + s.lyrics;
+  if (!cache.has(k)) { if (cache.size > 300) cache.clear(); cache.set(k, splitLyrics(s.lyrics, n, RULE.join, s.pl)); }
   return cache.get(k);
 }
 const clampPos = (songs, p) => {
@@ -217,6 +217,16 @@ function viewer(code, screen) {
   let look = NOLOOK, songs = [], pos = { song: 0, page: 0, blank: false }, waiting = true, timer;
   const pref = store.get('praise.view') || { scale: 1, light: false };
   const bg = BG.layer(id => `/api/rooms/${code}/bg/${id}`);
+  // 전체 화면: 메뉴를 모두 감추고, 되는 기기에서는 브라우저까지 감춘다. 화면을 누르면 돌아온다.
+  const page = document.documentElement, fsOn = page.requestFullscreen || page.webkitRequestFullscreen, fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  function goFull() {
+    root.classList.add('clean'); draw();
+    if (fsOn) { try { Promise.resolve(fsOn.call(page)).catch(() => {}); } catch {} return toast('화면을 누르면 메뉴가 다시 나와요.'); }
+    if (navigator.standalone) return toast('화면을 누르면 메뉴가 나와요. 옆으로 눕히면 시계도 사라집니다.');
+    toast('주소창까지 없애려면 홈 화면에 추가하세요.', '방법 보기', install);
+  }
+  const unFull = () => { root.classList.remove('clean'); if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); draw(); };
+  if (!screen) for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!fsEl()) { root.classList.remove('clean'); draw(); } });
   const bgBtn = h('button', { onclick: () => { pref.nobg = !pref.nobg; save(); } });
   const lost = h('div', { className: 'lost', hidden: true }, '연결이 끊겼어요. 다시 연결하는 중…');
   const name = h('b'), num = h('span'), box = h('div', { className: 'fit' }), next = h('div', { className: 'nextup' });
@@ -226,8 +236,7 @@ function viewer(code, screen) {
   const theme = h('button', { onclick: () => { pref.light = !pref.light; save(); } });
   const tools = h('div', { className: 'tools', onclick: e => e.stopPropagation() },
     h('button', { 'aria-label': '글자 작게', onclick: () => size(-.1) }, '가−'), h('button', { 'aria-label': '글자 크게', onclick: () => size(.1) }, '가+'), theme, bgBtn,
-    document.documentElement.requestFullscreen && h('button', { onclick: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}) }, '전체 화면'),
-    h('button', { onclick: () => { root.classList.add('clean'); draw(); toast('화면을 누르면 메뉴가 다시 나와요.'); } }, '가사만 보기'));
+    h('button', { className: 'full', onclick: goFull }, '전체 화면'));
   root.append(bg.el, lost, h('div', { className: 'meta' }, name, num), box, next, tools);
   if (screen) {
     document.title = '스크린 ' + code;
@@ -241,7 +250,7 @@ function viewer(code, screen) {
       const d = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key) ? 1 : ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key) ? -1 : e.code === 'KeyB' ? 0 : e.code === 'KeyG' ? 2 : null;
       if (e.code === 'KeyF') full(); if (d !== null && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) ch?.postMessage(d); }
     });
-  } else root.addEventListener('click', () => { if (root.classList.contains('clean')) { root.classList.remove('clean'); draw(); } });
+  } else root.addEventListener('click', () => { if (root.classList.contains('clean')) unFull(); });
   app.replaceChildren(root);
   const msg = t => { name.textContent = '방 번호 ' + code; num.textContent = next.textContent = ''; box.replaceChildren(h('div', { style: 'font-size:20px;font-weight:500' }, ...t.map(x => h('span', {}, x)))); };
   function draw() {
@@ -339,7 +348,7 @@ function leader() {
 
   /* 찬양 보관함: 오늘 목록에 넣은 곡은 자동으로 보관된다 */
   const lib = new Map(); let libOk = false, needLib = false, libT, fresh = new Map(), sendT, onLib = () => {};
-  const FIELDS = ['title', 'key', 'lyrics', 'lines', 'bg'];
+  const FIELDS = ['title', 'key', 'lyrics', 'lines', 'bg', 'pl'];
   const saveLib = () => { clearTimeout(libT); libT = setTimeout(async () => { if (libOk && await pics.put('praise.lib', [...lib.values()]) == null) toast('이 기기에 보관함을 저장하지 못했어요. 저장 공간을 확인해 주세요.'); }, 300); };
   const post = b => fetch(`/api/rooms/${S.code}/lib`, { method: 'POST', headers: auth, body: JSON.stringify({ by: me, ...b }) });
   function putLib(s) { s.updated = Math.max(Date.now(), (lib.get(s.id)?.updated || 0) + 1); const c = LIB.clean(s); lib.set(c.id, c); fresh.set(c.id, c); saveLib(); clearTimeout(sendT); sendT = setTimeout(() => { const songs = [...fresh.values()]; fresh.clear(); post({ songs }).catch(() => {}); }, 800); }
@@ -599,20 +608,31 @@ function leader() {
       h('label', { className: 'chk' }, h('input', { type: 'checkbox', id: 'breaks', checked: !S.look.join, onchange: e => { resplit(() => { S.look.join = !e.target.checked; }); drawEdit(); } }), '빈 줄이 있으면 거기서도 나누기')));
     if (!s) return body.replaceChildren(h('div', { className: 'edit' }, list, h('div', { className: 'empty' }, h('p', {}, '새 곡을 쓰거나 보관함에서 찾아 넣으세요. 가사는 자동으로 페이지로 나뉘고 보관됩니다.'))));
     const head = h('h3', { 'aria-live': 'polite' }), grid = h('div', { className: 'pages' });
+    // 이 페이지의 줄 수만 바꾼다. 남거나 모자란 줄은 다음 페이지로 넘어가거나 당겨 온다.
+    const setLines = (i, g, d) => {
+      const m = splitLyrics.readPl(s.pl); m.set(g.at, g.lines.length + d);
+      resplit(() => { s.pl = splitLyrics.writePl(m); twins(s); }); refresh();
+      const b = grid.children[i]?.querySelectorAll('.cnt button')[d > 0 ? 1 : 0]; (b?.disabled ? grid.children[i].querySelector('.cnt button:not(:disabled)') : b)?.focus({ preventScroll: true });
+    };
+    const undoPl = h('button', { onclick: () => { const old = s.pl; resplit(() => { s.pl = ''; twins(s); }); refresh(); toast('페이지별 줄 수를 지웠어요.', '되돌리기', () => { resplit(() => { s.pl = old; twins(s); }); drawEdit(); }); } }, '페이지별 줄 수 지우기');
     const small = list.querySelectorAll('.pick')[sel], web = h('a', { className: 'web', target: '_blank', rel: 'noopener' }, '웹에서 가사 찾기');
     const refresh = () => {
       web.href = webUrl(s.title); web.hidden = !s.title.trim() || !!s.lyrics.trim(); const p = pagesOf(s); head.textContent = `${p.length}페이지로 나뉘었어요`;
       small.replaceChildren(titleOf(s), h('small', {}, `${p.length}페이지${s.key ? ', ' + s.key : ''}`));
-      grid.replaceChildren(...p.map((g, i) => h('div', { className: 'pg' }, h('i', {}, h('span', {}, g.label), h('span', {}, String(i + 1))), ...g.lines.map(l => h('div', {}, l)))));
+grid.replaceChildren(...p.map((g, i) => h('div', { className: 'pg' }, h('i', {}, h('span', {}, g.label), h('span', {}, String(i + 1))), ...g.lines.map(l => h('div', {}, l)),
+        g.lines.length ? h('div', { className: 'cnt' + (g.own ? ' own' : ''), role: 'group', 'aria-label': `${i + 1}페이지 줄 수` },
+          h('button', { 'aria-label': `${i + 1}페이지 한 줄 줄이기`, disabled: g.lines.length < 2, onclick: () => setLines(i, g, -1) }, '−'), h('span', {}, g.lines.length + '줄'),
+          h('button', { 'aria-label': `${i + 1}페이지 한 줄 늘리기`, disabled: g.lines.length >= Math.min(8, g.left), onclick: () => setLines(i, g, 1) }, '+')) : null)));
+      undoPl.hidden = !s.pl;
     };
-    const field = k => e => { s[k] = e.target.value; twins(s); refresh(); changed(400); };
+    const field = k => e => { if (k === 'lyrics') s.pl = splitLyrics.movePl(s.pl, s.lyrics, e.target.value); s[k] = e.target.value; twins(s); refresh(); changed(400); };
     const seg = h('div', { className: 'seg', role: 'group', 'aria-label': '한 페이지에 보일 줄 수' }, [0, 1, 2, 3, 4, 5, 6, 8].map(n => h('button', { 'aria-pressed': (s.lines || 0) === n, onclick: e => { const b = e.currentTarget; resplit(() => { s.lines = n; twins(s); }); for (const c of seg.children) c.setAttribute('aria-pressed', c === b); refresh(); } }, n ? String(n) : '자동')));
     body.replaceChildren(h('div', { className: 'edit' }, list, h('section', { className: 'fields' },
       h('div', { className: 'row' }, h('label', { className: 'grow' }, '곡 제목', h('input', { id: 'title', value: s.title, maxLength: 120, oninput: field('title') })), h('label', { className: 'small' }, '키', h('input', { id: 'key', value: s.key, maxLength: 20, oninput: field('key') }))),
       h('label', {}, '가사', h('textarea', { id: 'lyrics', maxLength: 20000, value: s.lyrics, oninput: field('lyrics'), placeholder: '가사를 붙여 넣으세요.' })), web,
       h('p', { className: 'mute' }, '“---”만 적은 줄을 넣으면 그 자리에서 항상 페이지가 나뉩니다. “1절”, “후렴”처럼 한 줄로 쓰면 가사 대신 구간 이름이 됩니다.'),
       h('div', {}, h('b', { style: 'font-size:14px' }, '이 곡만 줄 수 바꾸기'), seg),
-      h('div', {}, head, grid))));
+      h('div', {}, head, h('p', { className: 'mute' }, '페이지마다 −와 +로 줄 수를 바꿀 수 있어요.'), grid, undoPl))));
     refresh(); body.scrollTop = y0;
   }
 
@@ -720,6 +740,8 @@ function leader() {
   });
 }
 
+// 아이폰에서 가사·싱크보드 화면을 홈 화면에 추가하면 첫 화면이 아니라 지금 보던 방이 열리게 한다
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) && /^\/\d{5}/.test(location.pathname)) document.querySelector('link[rel=manifest]')?.remove();
 const room = location.pathname.match(/^\/(\d{5})(?:\/(screen|board))?$/);
 room ? room[2] === 'board' ? board(room[1]) : viewer(room[1], !!room[2]) : location.pathname === '/lead' ? leader() : home();
 })();

@@ -249,3 +249,11 @@ dialog.lib{width:min(96vw,620px);height:min(92dvh,760px)}
 
 /* 공유 창: 끝까지 끌어도 흰 바탕이 비치지 않게 */
 .sharedlg{background:var(--violet);overscroll-behavior:none}.sharedlg .share{padding-bottom:max(22px,env(safe-area-inset-bottom))}
+
+/* 페이지별 줄 수 */
+.fields .pg{padding-bottom:6px}.cnt{margin-top:auto;padding-top:8px;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600}
+.cnt button{width:44px;padding:0;background:#4a3880;color:#fff;border:0;font-size:22px;line-height:1}.cnt.own span{color:#f6b3c7}
+.fields .pages+button{margin-top:12px}
+.view .tools .full{background:var(--rose)!important;color:var(--deep);border-color:var(--rose)}
+.view.clean{padding:max(10px,var(--st)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}.view.screen.clean{padding:4vmin}
+body:has(.view.clean) #toast{bottom:max(12px,env(safe-area-inset-bottom))}

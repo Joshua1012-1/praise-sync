@@ -8,3 +8,11 @@ t('이름 뒤 빈 줄', () => a.deepEqual(shape(s('Verse 1\n\na\nb\n\nChorus x2\
 t('가사를 구간 이름으로 오해하지 않기', () => a.deepEqual(shape(s('후렴처럼 다시 불러\n1절만 부르네', 4)), [['', 2]]));
 t('빈 입력', () => a.deepEqual(s('', 4), []));
 t('빈 줄 무시하고 채우기', () => a.deepEqual(shape(s('[1절]\na\nb\n\nc\nd\n\n[후렴]\ne\n---\nf', 4, true)), [['1절', 4], ['후렴', 1], ['후렴', 1]]));
+t('페이지마다 줄 수 정하기', () => {
+  const x = 'a\nb\nc\nd\ne\nf\ng\nh';
+  a.deepEqual(shape(s(x, 4, false, '0:2')), [['', 2], ['', 4], ['', 2]]);
+  a.deepEqual(shape(s('a\nb\n\nc\nd', 4, false, '0:3')), [['', 3], ['', 1]]);
+  a.deepEqual(shape(s('[1절]\na\n[후렴]\nb\nc', 4, false, '0:5')), [['1절', 1], ['후렴', 2]]);
+});
+t('가사를 고치면 정한 줄 수가 따라감', () => { a.equal(s.movePl('4:2', 'a\nb\nc\nd\ne\nf', 'x\na\nb\nc\nd\ne\nf'), '5:2'); a.equal(s.movePl('0:2', 'a\nb', ''), ''); });
+t('같은 이름이 이어져도 합치지 않음', () => a.deepEqual(shape(s('[후렴]\na\n[후렴]\nb', 4, true)), [['후렴', 1], ['후렴', 1]]));

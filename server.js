@@ -1,6 +1,6 @@
 // 외부 패키지 없이 동작하는 실시간 서버 (Server-Sent Events)
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { clean, merge } = require('./public/library.js');
+const { clean, merge, cleanPl } = require('./public/library.js');
 const PUB = path.join(__dirname, 'public');
 const VER = fs.readdirSync(PUB).sort().reduce((h, f) => h.update(f).update(fs.readFileSync(path.join(PUB, f))), crypto.createHash('sha256')).digest('hex').slice(0, 12);
 const MAX_LIB = 4_000_000, MAX_LIB_TOTAL = 120_000_000; // 찬양 보관함 한도
@@ -31,7 +31,7 @@ const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 const int = v => Number.isInteger(v) && v >= 0 && v < 10000 ? v : 0;
 const cleanPos = p => ({ song: int(p?.song), page: int(p?.page), blank: !!p?.blank });
 const cleanSongs = a => a.slice(0, 80).map(s => ({
-  id: str(s?.id, 40), title: str(s?.title, 120), key: str(s?.key, 20), bg: str(s?.bg, 40), lib: str(s?.lib, 40),
+  id: str(s?.id, 40), title: str(s?.title, 120), key: str(s?.key, 20), bg: str(s?.bg, 40), lib: str(s?.lib, 40), pl: cleanPl(s?.pl),
   lines: Math.min(8, int(s?.lines)), lyrics: str(s?.lyrics, 20000)
 }));
 const same = (a, b) => {
