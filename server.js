@@ -147,7 +147,7 @@ async function handle(req, res) {
   fs.readFile(path.join(PUB, file), (e, data) => {
     if (e) { res.writeHead(404); return res.end('Not found'); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
-    res.end(req.method === 'HEAD' ? undefined : file === 'sw.js' ? data.toString().replace('__VER__', VER) : data);
+    res.end(req.method === 'HEAD' ? undefined : file === 'sw.js' ? data.toString().replaceAll('__VER__', VER) : data);
   });
 }
 const server = http.createServer((req, res) => handle(req, res).catch(e => {
