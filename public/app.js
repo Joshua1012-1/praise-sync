@@ -233,7 +233,7 @@ function home() {
 /* ---------- 팀원 화면 ---------- */
 function viewer(code, screen) {
   if (!screen) store.set('praise.last', '/' + code);
-  let look = NOLOOK, songs = [], pos = { song: 0, page: 0, blank: false }, waiting = true, timer, ch = null, near = 0, linked = false;
+  let look = NOLOOK, songs = [], pos = { song: 0, page: 0, blank: false }, waiting = true, timer, typed = '', ch = null, near = 0, linked = false;
   const isNear = () => Date.now() - near < 5000;
   const take = d => { waiting = false; songs = d.songs; pos = d.pos; look = { ...NOLOOK, ...d.look }; draw(); primeFont(songs, look); };
   const pref = store.get('praise.view') || { scale: 1, light: false };
@@ -272,11 +272,15 @@ function viewer(code, screen) {
     const here = () => ch?.postMessage({ t: 'here' }); ch?.postMessage({ t: 'hello' }); setInterval(here, 2000);
     const kept = store.get('praise.lead'); if (kept?.code === code && kept.songs?.length) queueMicrotask(() => { if (waiting) take(kept); });
     addEventListener('keydown', e => {
-      const d = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key) ? 1 : ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key) ? -1 : e.code === 'KeyB' ? 0 : e.code === 'KeyG' ? 2 : e.code === 'KeyK' ? 3 : /^\d$/.test(e.key) ? { t: 'num', k: e.key } : null;
+      const d = ['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key) ? 1 : ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key) ? -1 : e.code === 'KeyB' ? 0 : e.code === 'KeyG' ? 2 : e.code === 'KeyK' ? 3 : /^\d$|^(Enter|Escape|Backspace)$/.test(e.key) ? { t: 'num', k: e.key } : null;
       if (e.code === 'KeyF') full(); if (d === null || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault(); if (e.repeat) return;
       if (isNear()) return ch.postMessage(d);
-      if (!linked && songs.length && d !== 2) { const n = typeof d === 'object' ? +d.k || 10 : 0; pos = n ? (n <= pagesOf(songs[pos.song]).length ? { ...pos, page: n - 1, blank: false, black: false } : pos) : d === 3 ? { ...pos, black: !pos.black } : d === 0 ? { ...pos, blank: !pos.blank } : step(songs, pos, d) || pos; draw(); } // 자막 화면도 인터넷도 없으면 이 창에서 직접 넘긴다
+      // 자막 화면도 인터넷도 없으면 이 창에서 직접 넘긴다
+      if (linked || !songs.length || d === 2) return;
+      if (typeof d === 'object') { if (/\d/.test(d.k)) return void (typed = (typed + d.k).slice(0, 3)); const n = +typed; typed = ''; if (d.k !== 'Enter') return; if (n) { if (n <= pagesOf(songs[pos.song]).length) pos = { ...pos, page: n - 1, blank: false, black: false }; } }
+      else { typed = ''; pos = d === 3 ? { ...pos, black: !pos.black } : d === 0 ? { ...pos, blank: !pos.blank } : step(songs, pos, d) || pos; }
+      draw();
     });
   } else root.addEventListener('click', () => { if (root.classList.contains('clean')) unFull(); });
   app.replaceChildren(root);
@@ -448,10 +452,10 @@ function leader() {
   const ch = window.BroadcastChannel && new BroadcastChannel('praise.' + S.code); let nearAt = 0, primeT;
   const isNear = () => Date.now() - nearAt < 5000;
   function relay() { ch?.postMessage({ t: 's', songs: S.songs, pos: S.pos, look: S.look }); clearTimeout(primeT); primeT = setTimeout(() => primeFont(S.songs, S.look), 1500); }
-  if (ch) { ch.onmessage = e => { const d = e.data; if (d?.t === 'hello' || d?.t === 'here') { nearAt = Date.now(); if (d.t === 'hello') relay(); } else if (d?.t === 'num') digit(d.k); else if (typeof d === 'number') d === 3 ? dark() : d === 2 ? jump() : d === 0 ? go({ ...S.pos, blank: !S.pos.blank }) : move(d); }; setInterval(() => ch.postMessage({ t: 'beat' }), 1500); }
+  if (ch) { ch.onmessage = e => { const d = e.data; if (d?.t === 'hello' || d?.t === 'here') { nearAt = Date.now(); if (d.t === 'hello') relay(); } else if (d?.t === 'num') numKey(d.k); else if (typeof d === 'number') d === 3 ? dark() : d === 2 ? jump() : d === 0 ? go({ ...S.pos, blank: !S.pos.blank }) : move(d); }; setInterval(() => ch.postMessage({ t: 'beat' }), 1500); }
   let typing;
   const changed = (delay = 0) => { S.dirty = true; S.rev = Math.max(Date.now(), (S.rev || 0) + 1); shelve(); keep(); relay(); clearTimeout(typing); typing = setTimeout(() => { wantSongs = true; push(); }, delay); };
-  const go = p => { if (!p) return; S.pos = p; wantPos = true; S.dirty = true; keep(); relay(); push(); drawLive(); };
+  const go = p => { if (!p) return; S.pos = p; wantPos = true; S.dirty = true; if (numBuf) setNum(''); keep(); relay(); push(); drawLive(); };
   async function newCode() {
     try { const r = await fetch('/api/rooms', { method: 'POST' }); if (!r.ok) throw 0; Object.assign(S, await r.json(), { dirty: true, bkey: '' }); keep(); location.reload(); }
     catch { toast('서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'); }
@@ -782,20 +786,28 @@ const key = t => PC ? ` (${t})` : '';
   // 숨긴 상태에서 넘기면 가사가 다시 나타난다
   const move = d => go(step(S.songs, S.pos, d) || (S.pos.blank || S.pos.black ? { ...S.pos, blank: false, black: false } : null));
   const hideLyric = () => go({ ...S.pos, blank: !S.pos.blank }), dark = () => go({ ...S.pos, black: !S.pos.black });
-  // 숫자를 누르면 그 페이지로. 10페이지가 넘는 곡은 두 자리를 이어 누를 수 있게 아주 잠깐 기다린다
-  let numBuf = '', numT;
-  function fireNum() { clearTimeout(numT); const v = +numBuf || 10, n = pagesOf(S.songs[S.pos.song]).length; numBuf = ''; V.now.el.removeAttribute('data-num'); if (v <= n) go({ song: S.pos.song, page: v - 1, blank: false }); else toast(`${v}페이지는 없어요. 이 곡은 ${n}페이지까지입니다.`); }
-  function digit(k) { clearTimeout(numT); numBuf += k; const v = +numBuf, n = pagesOf(S.songs[S.pos.song]).length; if (v && v * 10 <= n) { V.now.el.setAttribute('data-num', numBuf); numT = setTimeout(() => { V.now.el.removeAttribute('data-num'); fireNum(); }, 600); } else { V.now.el.removeAttribute('data-num'); fireNum(); } }
+  // 숫자를 누르고 엔터를 쳐야 그 페이지로 간다. 엔터 전까지는 자막 화면에만 번호가 보인다. Esc는 취소, 백스페이스는 한 자리 지우기
+  let numBuf = '';
+  function setNum(v) { numBuf = v.slice(0, 3); numBuf ? V.now.el.setAttribute('data-num', numBuf + '페이지로? Enter') : V.now.el.removeAttribute('data-num'); }
+  function fireNum() { const v = +numBuf, n = pagesOf(S.songs[S.pos.song]).length; setNum(''); if (v >= 1 && v <= n) go({ song: S.pos.song, page: v - 1, blank: false }); else toast(`${v}페이지는 없어요. 이 곡은 ${n}페이지까지입니다.`); }
+  // 숫자와 관련된 키면 처리하고 true
+  function numKey(k) {
+    if (/^\d$/.test(k)) { setNum(numBuf + k); return true; }
+    if (!numBuf) return false;
+    if (k === 'Enter') fireNum(); else if (k === 'Escape') setNum(''); else if (k === 'Backspace') setNum(numBuf.slice(0, -1)); else return false;
+    return true;
+  }
   const onKey = e => {
     if (tab !== 'live' || dlg.open || libDlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^\d$/.test(e.key)) { e.preventDefault(); if (!e.repeat) digit(e.key); return; }
-    if (numBuf && e.key === 'Enter') { e.preventDefault(); return fireNum(); }
+    if (!e.repeat && numKey(e.key)) return e.preventDefault();
     if (e.code === 'KeyG') return jump(); if (e.code === 'KeyK') return dark();
-    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { if (e.repeat) return e.preventDefault(); if ((e.key === ' ' || e.key === 'Enter') && e.target.closest?.('button')) return; e.preventDefault(); move(1); }
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { if (e.repeat) return e.preventDefault(); if (e.key === ' ' && e.target.closest?.('button')) return; e.preventDefault(); move(1); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); if (!e.repeat) move(-1); }
     else if (e.code === 'KeyB') hideLyric();
   };
   addEventListener('keydown', onKey);
+  // 마우스로 누른 버튼에 초점이 남으면 엔터나 스페이스에 다시 눌리므로 풀어 준다 (키보드로 이동한 초점은 그대로)
+  app.addEventListener('click', e => { if (tab === 'live' && e.detail > 0) e.target.closest('button')?.blur(); });
   let sx, sy, swiped = 0;
   body.addEventListener('touchstart', e => { const n = e.target.closest('.now'); sx = n ? e.touches[0].clientX : null; sy = e.touches[0].clientY; }, { passive: true });
   body.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped = Date.now(); move(dx < 0 ? 1 : -1); } }, { passive: true });

@@ -332,7 +332,7 @@ body{--foot:0px!important}
 .live .ctl{display:flex;gap:8px}.live .ctl button{flex:1;min-height:44px;padding:0 8px}.live .ctl [aria-pressed=true]{background:var(--rose);color:var(--deep);border-color:var(--rose)}
 .live .stage{cursor:pointer}
 .stage.dark{background:#000}.stage.dark>.bg,.stage.dark>.fit,.stage.dark>.stitle{visibility:hidden}.stage.dark .hid{background:transparent;color:#777}
-.stage[data-num]::after{content:attr(data-num);position:absolute;right:3cqw;top:2cqw;z-index:3;background:#fff;color:#111;border-radius:1cqw;padding:0 2cqw;font-size:7cqw;font-weight:700}
+.stage[data-num]::after{content:attr(data-num);position:absolute;right:3cqw;top:2cqw;z-index:3;background:#fff;color:#111;border-radius:1cqw;padding:.6cqw 2cqw;font-size:4.2cqw;font-weight:700}
 .lname{font-size:20px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .live .jump{grid-template-rows:auto auto minmax(0,1fr)}
 .live .pg i span:last-child{font-size:17px;line-height:1.2}
