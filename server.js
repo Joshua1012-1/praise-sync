@@ -19,19 +19,22 @@ const json = (res, code, body) => {
 const send = (res, ev, data) => res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
 const cast = (code, ev, data, roles) => { for (const s of streams.get(code) || []) if (!roles || roles.includes(s.role)) send(s.res, ev, data); };
 const boardKey = key => crypto.createHash('sha256').update(key + ':board').digest('hex').slice(0, 20); // 인도자가 신호를 보낼 때 쓰는 키
+const camKey = key => crypto.createHash('sha256').update(key + ':cam').digest('hex').slice(0, 20); // 카메라 영상을 보내거나 받을 때 쓰는 키
+const MAX_PEERS = 8;
+function peersOut(r) { const a = [...r.peers].map(([id, p]) => ({ id, ...p })); const d = { cams: a.filter(p => p.kind === 'cam').sort((x, y) => x.n - y.n).map(p => ({ id: p.id, n: p.n, name: p.name })), eyes: a.filter(p => p.kind === 'eye').map(p => ({ id: p.id, low: p.low })), air: r.pos.air }; for (const p of r.peers.values()) send(p.res, 'peers', d); }
 const sigOut = r => r.sig ? { ...r.sig, at: undefined, ago: Date.now() - r.sig.at } : { text: '' };
 const count = code => { const a = [...(streams.get(code) || [])]; return { n: a.filter(s => s.role === 'view').length, screens: a.filter(s => s.role === 'screen').length, boards: a.filter(s => s.role === 'board').length }; };
 const dropImg = (r, id) => { const i = r.imgs.get(id); if (i) { imgTotal -= i.data.length; r.imgs.delete(id); } };
-const newRoom = key => ({ key, songs: [], pos: cleanPos(), look: cleanLook(), imgs: new Map(), lib: new Map(), libSize: 0, rev: 0, touched: Date.now() });
+const newRoom = key => ({ key, songs: [], pos: cleanPos(), look: cleanLook(), imgs: new Map(), peers: new Map(), camNo: new Map(), lib: new Map(), libSize: 0, rev: 0, touched: Date.now() });
 const between = (v, lo, hi, d) => Number.isInteger(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanCues = c => c && Array.isArray(c.list) ? { at: Number.isSafeInteger(c.at) && c.at > 0 ? Math.min(c.at, Date.now() + 864e5) : 0, list: c.list.map(x => str(x, 40).trim()).filter(Boolean).slice(0, 40) } : null; // 찬양 인도자가 직접 만든 멘트
 const newer = (a, b) => (b?.at || 0) > (a?.at || 0) ? b : a;
-const cleanLook = l => ({ cues: cleanCues(l?.cues), lines: between(l?.lines, 1, 8, 4), join: !!l?.join, size: between(l?.size, 40, 160, 100), lh: between(l?.lh, 100, 220, 142), ls: between(l?.ls, -8, 30, 0), pos: /^[tmb][lcr]$/.test(l?.pos) ? l.pos : 'mc', name: str(l?.name, 40), theme: str(l?.theme, 20), noTitle: !!l?.noTitle, noIntro: !!l?.noIntro, wait: { title: str(l?.wait?.title, 60), sub: str(l?.wait?.sub, 80), bg: str(l?.wait?.bg, 40), dim: between(l?.wait?.dim, 0, 80, 30), only: !!l?.wait?.only }, bg: str(l?.bg, 40), font: str(l?.font, 20), dim: Math.min(80, int(l?.dim)), imgs: [...new Set((Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)))].slice(0, MAX_IMGS) });
+const cleanLook = l => ({ cues: cleanCues(l?.cues), lines: between(l?.lines, 1, 8, 4), join: !!l?.join, size: between(l?.size, 40, 160, 100), lh: between(l?.lh, 100, 220, 142), ls: between(l?.ls, -8, 30, 0), pos: /^[tmb][lcr]$/.test(l?.pos) ? l.pos : 'mc', name: str(l?.name, 40), theme: str(l?.theme, 20), noTitle: !!l?.noTitle, noIntro: !!l?.noIntro, airDim: between(l?.airDim, 0, 80, 25), wait: { title: str(l?.wait?.title, 60), sub: str(l?.wait?.sub, 80), bg: str(l?.wait?.bg, 40), dim: between(l?.wait?.dim, 0, 80, 30), only: !!l?.wait?.only }, bg: str(l?.bg, 40), font: str(l?.font, 20), dim: Math.min(80, int(l?.dim)), imgs: [...new Set((Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)))].slice(0, MAX_IMGS) });
 // 파일 이름이 아니라 실제 내용으로 그림인지 확인한다
 const imgType = b => b.length < 12 ? null : /^GIF8[79]a/.test(b.toString('latin1', 0, 6)) ? 'image/gif' : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : b.toString('latin1', 1, 4) === 'PNG' && b[0] === 0x89 ? 'image/png' : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null;
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 const int = v => Number.isInteger(v) && v >= 0 && v < 10000 ? v : 0;
-const cleanPos = p => ({ song: int(p?.song), page: int(p?.page), blank: !!p?.blank, black: !!p?.black, title: !!p?.title, wait: !!p?.wait });
+const cleanPos = p => ({ song: int(p?.song), page: int(p?.page), blank: !!p?.blank, black: !!p?.black, title: !!p?.title, wait: !!p?.wait, air: /^(cam|p:[0-9a-f]{12})$/.test(p?.air) ? p.air : '', cut: !!p?.cut }); // air: 지금 배경으로 나가는 카메라
 const cleanSongs = a => a.slice(0, 80).map(s => ({
   id: str(s?.id, 40), title: str(s?.title, 120), key: str(s?.key, 20), bg: str(s?.bg, 40), lib: str(s?.lib, 40), pl: cleanPl(s?.pl), tags: cleanTags(s?.tags),
   lines: Math.min(8, int(s?.lines)), size: s?.size ? between(s.size, 40, 160, 0) : 0, lyrics: str(s?.lyrics, 20000)
@@ -68,7 +71,7 @@ async function handle(req, res) {
     if (!hit || hit.exp < now) { misses.push(now); return json(res, 404, { error: 'pin' }); }
     return json(res, 200, { code: hit.code, key: hit.key });
   }
-  const pm = p.match(/^\/api\/rooms\/(\d{5})\/(pair|bg|board|signal|lib)(?:\/([0-9a-f]{16}))?$/);
+  const pm = p.match(/^\/api\/rooms\/(\d{5})\/(pair|bg|board|signal|lib|cam)(?:\/([0-9a-f]{16}))?$/);
   if (pm) {
     const r = rooms.get(pm[1]);
     if (pm[2] === 'bg' && pm[3] && req.method === 'GET') {
@@ -88,6 +91,7 @@ async function handle(req, res) {
     }
     if (!same(r.key, String(req.headers['x-leader-key'] || ''))) return json(res, 403, { error: 'key' });
     if (pm[2] === 'board') { if (url.searchParams.has('clear')) { r.sig = null; cast(pm[1], 'sig', sigOut(r), ['lead', 'board']); } return json(res, 200, { key: boardKey(r.key) }); }
+    if (pm[2] === 'cam') return json(res, 200, { key: camKey(r.key) });
     if (pm[2] === 'lib') {
       // 자막 기기끼리 보관함을 맞춘다. 서버에는 잠시만 있고, 실제 보관은 각 기기가 한다.
       const b = JSON.parse((await raw(req, MAX_LIB)).toString() || '{}'), mine = new Map((Array.isArray(b.songs) ? b.songs : []).map(clean).filter(Boolean).map(x => [x.id, x]));
@@ -109,6 +113,28 @@ async function handle(req, res) {
       r.imgs.set(id, { type, data }); imgTotal += data.length;
     }
     cast(pm[1], 'bg', { id }); return json(res, 200, { id });
+  }
+
+  // 카메라 연결: 휴대폰(cam)과 받는 화면(eye) 사이의 인사만 전한다. 영상은 서버를 거치지 않는다.
+  const cm = p.match(/^\/api\/rooms\/(\d{5})\/rtc$/);
+  if (cm) {
+    const r = rooms.get(cm[1]), ID = /^[0-9a-f]{12}$/; if (!r) return json(res, 404, { error: 'gone' });
+    if (!same(camKey(r.key), String(req.headers['x-cam-key'] || ''))) return json(res, 403, { error: 'key' });
+    if (req.method === 'POST') {
+      const b = await body(req), me = r.peers.get(b.from); if (!me) return json(res, 409, { error: 'peer' });
+      if (typeof b.name === 'string') { me.name = str(b.name, 20).trim(); peersOut(r); return json(res, 200, { ok: true }); }
+      const to = r.peers.get(b.to), d = b.data || {}; if (!to || to.kind === me.kind) return json(res, 404, { error: 'peer' });
+      send(to.res, 'rtc', { from: b.from, data: { offer: str(d.offer, 60000) || undefined, answer: str(d.answer, 60000) || undefined, sid: str(d.sid, 20) } }); return json(res, 200, { ok: true });
+    }
+    if (req.method !== 'GET') return json(res, 405, { error: 'method' });
+    const q = url.searchParams, id = q.get('peer') || '', kind = q.get('kind') === 'cam' ? 'cam' : 'eye'; if (!ID.test(id)) return json(res, 400, { error: 'peer' });
+    const old = r.peers.get(id); if (!old && [...r.peers.values()].filter(x => x.kind === kind).length >= MAX_PEERS) return json(res, 503, { error: 'full' });
+    let n = r.camNo.get(id) || Math.min(MAX_PEERS, int(+q.get('n'))); // 서버가 재시작돼도 쓰던 번호를 그대로 쓴다
+    if (kind === 'cam') { const used = new Set([...r.peers].filter(([i, x]) => i !== id && x.kind === 'cam').map(([, x]) => x.n)); if (!n || used.has(n)) { n = 1; while (used.has(n)) n++; } if (r.camNo.size > 200) r.camNo.clear(); r.camNo.set(id, n); }
+    res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
+    const me = { res, kind, n, name: str(q.get('name'), 20).trim(), low: q.get('low') === '1' }; r.peers.set(id, me); old?.res.end(); r.touched = Date.now(); peersOut(r);
+    req.on('close', () => { if (r.peers.get(id) === me) { r.peers.delete(id); peersOut(r); } });
+    return;
   }
 
   const m = p.match(/^\/api\/rooms\/(\d{5})(\/stream)?$/);
@@ -136,7 +162,7 @@ async function handle(req, res) {
       if (rooms.size >= MAX_ROOMS) return json(res, 503, { error: 'full' });
       r = newRoom(key); rooms.set(code, r);
     }
-    r.touched = Date.now(); r.pos = cleanPos(b.pos);
+    const wasAir = r.pos.air; r.touched = Date.now(); r.pos = cleanPos(b.pos); if (r.pos.air !== wasAir) peersOut(r);
     const by = str(b.by, 40);
     if (Array.isArray(b.songs)) { r.songs = cleanSongs(b.songs); { const had = r.look.cues; r.look = cleanLook(b.look); r.look.cues = newer(r.look.cues, had) || null; } r.rev = Number.isSafeInteger(b.rev) && b.rev > 0 ? b.rev : 0; for (const id of [...r.imgs.keys()]) if (!r.look.imgs.includes(id)) dropImg(r, id); cast(code, 'state', { songs: r.songs, pos: r.pos, look: r.look, rev: r.rev, by }); }
     else cast(code, 'pos', { ...r.pos, by });
@@ -145,7 +171,7 @@ async function handle(req, res) {
   if (p.startsWith('/api/')) return json(res, 404, { error: 'not found' });
 
   if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'method' });
-  const file = p === '/' || p === '/lead' || /^\/\d{5}(\/(screen|board))?$/.test(p) ? 'index.html' : p.slice(1);
+  const file = p === '/' || p === '/lead' || /^\/\d{5}(\/(screen|board|cam))?$/.test(p) ? 'index.html' : p.slice(1);
   if (!/^[\w-]+\.(html|js|css|svg|png|webmanifest)$/.test(file)) { res.writeHead(302, { Location: '/' }); return res.end(); }
   fs.readFile(path.join(PUB, file), (e, data) => {
     if (e) { res.writeHead(404); return res.end('Not found'); }
@@ -158,6 +184,7 @@ const server = http.createServer((req, res) => handle(req, res).catch(e => {
 }));
 setInterval(() => {
   for (const set of streams.values()) for (const s of set) send(s.res, 'hb', {});
+  for (const r of rooms.values()) for (const x of r.peers.values()) send(x.res, 'hb', {});
 }, 15000).unref();
 setInterval(() => {
   for (const [c, r] of rooms) if (!streams.has(c) && Date.now() - r.touched > TTL) { for (const id of [...r.imgs.keys()]) dropImg(r, id); libTotal -= r.libSize; rooms.delete(c); }

@@ -139,7 +139,7 @@ const agoText = ms => ms < 60000 ? Math.floor(ms / 1000) + '초 전' : Math.floo
 const FRESH = 5000; // 찬양 인도자 신호가 떠 있는 시간
 function qrSvg(url) { const q = qrcode(0, 'M'); q.addData(url); q.make(); const d = h('div'); d.innerHTML = q.createSvgTag({ cellSize: 8, margin: 32, scalable: true }); return d.firstChild; }
 
-const NOLOOK = { cues: null, name: '', theme: '', noTitle: false, noIntro: false, wait: { title: '', sub: '', bg: '', dim: 30, only: false }, lines: 4, join: false, size: 100, lh: 142, ls: 0, pos: 'mc', font: '', bg: '', dim: 0, imgs: [] };
+const NOLOOK = { cues: null, name: '', theme: '', noTitle: false, noIntro: false, airDim: 25, wait: { title: '', sub: '', bg: '', dim: 30, only: false }, lines: 4, join: false, size: 100, lh: 142, ls: 0, pos: 'mc', font: '', bg: '', dim: 0, imgs: [] };
 const bgOf = (s, look) => s?.bg || look.bg;
 const titleOf = s => s?.title || '제목 없는 곡';
 function step(songs, p, d) {
@@ -170,6 +170,8 @@ function sceneBg(s, look, wait) {
   if (!wait) return [bgOf(s, look), look.dim, false];
   const w = look.wait || NOLOOK.wait, only = w.only && BG.isImg(w.bg); return w.bg ? [w.bg, only ? 0 : w.dim, only] : [look.bg, look.dim, false];
 }
+// 카메라를 골라 두었으면 배경 대신 카메라가 나간다. 연결이 끊긴 동안에는 원래 배경이 나온다
+function airBg(base, pos, look) { const a = pos.air; return a && !(pos.wait && look.wait?.bg) && (a === 'cam' || RTC.stream(a.slice(2))) ? [a, look.airDim ?? 25, false, !!pos.cut] : [...base, !!pos.cut]; }
 // 곡 제목이나 예배 이름을 크게 한가운데 쓴다
 function cover(box, big, small) {
   const k = big + '\n' + small; if (box.firstChild?.dataset?.cover === k && box.children.length === 1) return;
@@ -257,7 +259,7 @@ function home() {
 /* ---------- 팀원 화면 ---------- */
 function viewer(code, screen) {
   if (!screen) store.set('praise.last', '/' + code);
-  let look = NOLOOK, songs = [], pos = startOf(0), waiting = true, timer, typed = '', ch = null, near = 0, linked = false;
+  let look = NOLOOK, songs = [], pos = startOf(0), waiting = true, timer, typed = '', ch = null, onKeyOf = () => {}, near = 0, linked = false;
   const isNear = () => Date.now() - near < 5000;
   const take = d => { waiting = false; songs = d.songs; pos = d.pos; look = { ...NOLOOK, ...d.look }; draw(); primeFont(songs, look); };
   const pref = store.get('praise.view') || { scale: 1, light: false };
@@ -285,33 +287,37 @@ function viewer(code, screen) {
     h('button', { className: 'full', onclick: goFull }, '전체 화면'));
   if (st) root.append(st.el); else root.append(bg.el, lost, h('div', { className: 'meta' }, name, num), box, next, tools);
   if (screen) {
-    BG.cam.main = true; document.title = '스크린 ' + code;
+    BG.cam.main = true;
+    // 휴대폰 카메라는 키가 있어야 받는다: 주소에 붙은 키, 또는 같은 브라우저의 자막 화면
+    const eye = k => { if (k && RTC.can) RTC.eye(code, k, false); }; eye(location.hash.slice(1).match(/^[0-9a-f]{20}$/)?.[0]); { const l = store.get('praise.lead'); if (l?.code === code) eye(l.ckey); } onKeyOf = eye;
+    addEventListener('praise-peer', () => draw()); document.title = '스크린 ' + code;
     const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
     const hint = h('div', { className: 'hint' }, '스크린으로 쓸 모니터에 이 창을 옮기고, 화면을 두 번 누르면 전체 화면이 됩니다.'); root.append(hint);
     let idle; const awake = () => { root.classList.add('mouse'); clearTimeout(idle); idle = setTimeout(() => root.classList.remove('mouse'), 3500); };
     addEventListener('mousemove', awake); awake(); root.addEventListener('dblclick', full);
     // 같은 PC의 자막 화면과 서버를 거치지 않고 직접 이어진다. 인터넷이 끊겨도 그대로 넘어간다.
     ch = window.BroadcastChannel && new BroadcastChannel('praise.' + code);
-    if (ch) ch.onmessage = e => { if (typeof e.data !== 'object') return; near = Date.now(); if (e.data.t === 's') take(e.data); };
+    if (ch) ch.onmessage = e => { if (typeof e.data !== 'object') return; near = Date.now(); if (e.data.t === 's') { take(e.data); onKeyOf(e.data.ck); } };
     const here = () => ch?.postMessage({ t: 'here' }); ch?.postMessage({ t: 'hello' }); setInterval(here, 2000);
     const kept = store.get('praise.lead'); if (kept?.code === code && kept.songs?.length) queueMicrotask(() => { if (waiting) take(kept); });
     addEventListener('keydown', e => {
       const d = ['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key) ? 1 : ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key) ? -1 : e.code === 'KeyB' ? 0 : e.code === 'KeyG' ? 2 : e.code === 'KeyK' ? 3 : e.code === 'KeyW' ? 4 : /^\d$|^(Enter|Escape|Backspace)$/.test(e.key) ? { t: 'num', k: e.key } : null;
+      if (e.shiftKey && /^Digit\d$/.test(e.code)) { e.preventDefault(); if (isNear()) ch.postMessage({ t: 'air', n: +e.code[5] }); return; }
       if (e.code === 'KeyF') full(); if (d === null || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault(); if (e.repeat) return;
       if (isNear()) return ch.postMessage(d);
       // 자막 화면도 인터넷도 없으면 이 창에서 직접 넘긴다
       if (linked || !songs.length || d === 2) return;
-      if (typeof d === 'object') { if (/\d/.test(d.k)) return void (typed = (typed + d.k).slice(0, 3)); const n = +typed; typed = ''; if (d.k !== 'Enter') return; if (n && n <= pagesOf(songs[pos.song]).length) pos = { song: pos.song, page: n - 1, blank: false }; }
-      else { typed = ''; pos = d === 3 ? { ...pos, black: !pos.black } : d === 4 ? { ...pos, wait: !pos.wait } : d === 0 ? { ...pos, blank: pos.wait || !pos.blank, wait: false } : step(songs, pos, d) || pos; }
+      if (typeof d === 'object') { if (/\d/.test(d.k)) return void (typed = (typed + d.k).slice(0, 3)); const n = +typed; typed = ''; if (d.k !== 'Enter') return; if (n && n <= pagesOf(songs[pos.song]).length) pos = { ...pos, page: n - 1, blank: false, black: false, title: false, wait: false }; }
+      else { typed = ''; pos = d === 3 ? { ...pos, black: !pos.black } : d === 4 ? { ...pos, wait: !pos.wait } : d === 0 ? { ...pos, blank: pos.wait || !pos.blank, wait: false } : { ...(step(songs, pos, d) || pos), air: pos.air, cut: pos.cut }; }
       draw();
     });
   } else root.addEventListener('click', () => { if (root.classList.contains('clean')) unFull(); });
   app.replaceChildren(root);
   const msg = t => { name.textContent = '방 번호 ' + code; num.textContent = next.textContent = ''; if (st) st.title.textContent = ''; box.replaceChildren(h('div', { style: `font-size:${st ? '3cqw' : '20px'};font-weight:500` }, ...t.map(x => h('span', {}, x)))); };
   function draw() {
-    useLook(look); const [wantBg0, dim, only0] = sceneBg(songs[clampPos(songs, pos).song], look, pos.wait), wantBg = !screen && wantBg0 === 'cam' ? '' : wantBg0, show = !waiting && wantBg && (screen || !pref.nobg);
-    const only = only0 && !!show; bg.set(show ? wantBg : '', dim); root.classList.toggle('whole', only && !screen); root.classList.toggle('onbg', !!show); bgBtn.hidden = !wantBg; bgBtn.textContent = pref.nobg ? '배경 켜기' : '배경 끄기'; theme.hidden = !!show;
+    useLook(look); const base = sceneBg(songs[clampPos(songs, pos).song], look, pos.wait), [wantBg0, dim, only0, cut] = screen ? airBg(base, pos, look) : base, wantBg = !screen && wantBg0 === 'cam' ? '' : wantBg0, show = !waiting && wantBg && (screen || !pref.nobg);
+    const only = only0 && !!show; bg.set(show ? wantBg : '', dim, false, cut); root.classList.toggle('whole', only && !screen); root.classList.toggle('onbg', !!show); bgBtn.hidden = !wantBg; bgBtn.textContent = pref.nobg ? '배경 켜기' : '배경 끄기'; theme.hidden = !!show;
     root.classList.toggle('light', pref.light && !show && !screen); tint(screen ? '#000000' : pref.light && !show ? '#ffffff' : 'deep'); theme.textContent = pref.light ? '어두운 화면' : '밝은 화면';
     if (waiting) return msg(['자막 담당을 기다리고 있어요.', '자막 담당이 들어오면 가사가 바로 나타납니다.']);
     if (pos.wait) {
@@ -416,6 +422,35 @@ function board(code) {
   });
 }
 
+/* ---------- 카메라 (휴대폰을 배경 카메라로) ---------- */
+function camera(code) {
+  tint('#000000'); document.title = '카메라 ' + code; const key = location.hash.slice(1), pref = store.get('praise.camera') || {}; pref.id ||= RTC.rid(); const save = () => store.set('praise.camera', pref); save();
+  let stream = null, send = null, on = false, me = null, links = 0, eyes = 0, up = false, bad = '';
+  const video = h('video', { muted: true, playsInline: true, autoplay: true }), tally = h('div', { className: 'tally', role: 'status' }), msg = h('p', { className: 'cmsg' }), turn = h('div', { className: 'turn' }, '가로로 눕혀 주세요');
+  const name = h('input', { value: pref.name || '', maxLength: 20, placeholder: '예: 왼쪽, 드럼', 'aria-label': '카메라 이름', onchange: () => { pref.name = name.value.trim(); save(); send?.rename(); } });
+  const lens = h('select', { 'aria-label': '렌즈', hidden: true, onchange: () => { pref.lens = lens.value; save(); start(); } });
+  const go = h('button', { className: 'rose', onclick: () => start() }, '카메라 켜기'), flip = h('button', { hidden: true, onclick: () => { pref.front = !pref.front; pref.lens = ''; save(); start(); } }, '앞뒤 바꾸기');
+  const root = h('main', { className: 'camera' }, video, turn, tally, h('div', { className: 'cbar' }, msg, h('label', {}, '이름', name), h('div', { className: 'cbtn' }, go, flip, lens))); app.replaceChildren(root);
+  function draw() {
+    root.classList.toggle('onair', on && !!stream); tally.textContent = !stream ? '' : `${me ? me.n + '번 ' : ''}${on ? '방송 중' : '대기 중'}`; go.hidden = !!stream; flip.hidden = !stream; turn.hidden = !stream || !(video.videoHeight > video.videoWidth);
+    msg.textContent = bad || (!stream ? '이 휴대폰을 예배 배경 카메라로 씁니다. 소리는 보내지 않습니다.' : links ? `연결됨. 이 화면을 켜 둔 채로 고정해 주세요.` : !up ? '서버에 연결하는 중…' : eyes ? '맥과 연결하는 중… 계속 안 되면 같은 와이파이인지 확인해 주세요.' : '자막 화면을 기다리는 중…');
+  }
+  async function start() {
+    bad = ''; const want = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+    try {
+      stream?.getTracks().forEach(t => t.stop()); const ask = v => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...want, ...v } }), face = { facingMode: pref.front ? 'user' : 'environment' };
+      stream = await (pref.lens ? ask({ deviceId: { exact: pref.lens } }).catch(() => ask(face)) : ask(face));
+    } catch (e) { stream = null; bad = e?.name === 'NotAllowedError' ? '카메라 사용이 막혀 있어요. 주소창의 설정에서 카메라를 허용하고 다시 눌러 주세요.' : '카메라를 켜지 못했어요. 다른 앱이 쓰고 있으면 닫고 다시 눌러 주세요.'; return draw(); }
+    const t = stream.getVideoTracks()[0]; try { t.contentHint = 'motion'; } catch {} t.addEventListener('ended', () => { if (stream?.getVideoTracks()[0] === t) { if (document.hidden) stream = null; else start(); draw(); } });
+    video.srcObject = stream; video.classList.toggle('mirror', !!pref.front); video.play().catch(() => {}); keepAwake();
+    send ||= RTC.sender(code, key, pref.id, () => pref.name || '', { line: ok => { up = ok; draw(); }, fail: s => { bad = s === 403 ? '이 QR은 더 이상 쓸 수 없어요. 자막 화면에서 카메라 QR을 다시 찍어 주세요.' : s === 503 ? '카메라는 8대까지 연결할 수 있어요.' : ''; draw(); }, me: (m, air) => { me = m || me; on = air; bad = ''; draw(); }, links: (n, k) => { links = n; eyes = k; draw(); } });
+    send.use(t); const now = t.getSettings().deviceId, all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId); lens.replaceChildren(...all.map((d, i) => h('option', { value: d.deviceId, selected: d.deviceId === now }, d.label || `렌즈 ${i + 1}`))); lens.hidden = all.length < 2; draw();
+  }
+  video.addEventListener('resize', draw); document.addEventListener('visibilitychange', () => { if (!document.hidden && send && (!stream || stream.getVideoTracks()[0].readyState === 'ended')) start(); });
+  if (!/^[0-9a-f]{20}$/.test(key) || !RTC.can || !navigator.mediaDevices) { bad = RTC.can && navigator.mediaDevices ? '자막 화면의 공유 → 카메라 QR로 들어와 주세요.' : '이 브라우저에서는 카메라를 쓸 수 없어요. 사파리나 크롬으로 열어 주세요.'; go.disabled = true; }
+  draw();
+}
+
 /* ---------- 자막 화면 ---------- */
 function leader() {
   tint('main');
@@ -434,7 +469,8 @@ function leader() {
   const auth = { 'X-Leader-Key': S.key }, urlOf = id => `/api/rooms/${S.code}/bg/${id}`, PC = matchMedia('(hover:hover) and (pointer:fine)').matches, liveBg = BG.layer(urlOf, PC), testBg = BG.layer(urlOf, PC);
   let scope = 'all', screens = 0, boards = 0, sig = null, began = Date.now();
   let tab = S.songs.length ? 'live' : 'edit', sel = 0, online = false, count = 0, busy = false, wantSongs = !!S.dirty, wantPos = false, retry;
-  const keep = () => store.set('praise.lead', S);
+  const keep = () => store.set('praise.lead', S), outPos = () => ({ ...clampPos(S.songs, S.pos), air: S.air || '', cut: !!S.cut }), takePos = d => { S.pos = d; S.air = d.air || ''; S.cut = !!d.cut; };
+  if (S.air && Date.now() - (S.airAt || 0) > 3 * 3600e3) S.air = ''; // 지난 예배의 카메라가 갑자기 나오지 않게
   keep(); hold(); navigator.storage?.persist?.().catch(() => {});
 
   /* 찬양 보관함: 오늘 목록에 넣은 곡은 자동으로 보관된다 */
@@ -463,7 +499,7 @@ function leader() {
     busy = true; clearTimeout(retry); const full = wantSongs; wantSongs = wantPos = false;
     let ok = false;
     try {
-      const r = await fetch('/api/rooms/' + S.code, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Leader-Key': S.key }, body: JSON.stringify({ by: me, pos: S.pos, songs: full ? S.songs : undefined, look: full ? S.look : undefined, rev: S.rev }), signal: AbortSignal.timeout?.(8000) });
+      const r = await fetch('/api/rooms/' + S.code, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Leader-Key': S.key }, body: JSON.stringify({ by: me, pos: outPos(), songs: full ? S.songs : undefined, look: full ? S.look : undefined, rev: S.rev }), signal: AbortSignal.timeout?.(8000) });
       if (r.ok) { ok = true; const j = await r.json(); if (full && j.missing?.length) resend(j.missing); }
       else if (r.status === 404) { wantSongs = true; ok = true; }
       else if (r.status === 403) { busy = false; toast('이 번호를 다른 팀이 쓰고 있어요.', '새 번호 받기', newCode); return; }
@@ -479,13 +515,13 @@ function leader() {
   // 같은 PC의 회중 화면에 서버를 거치지 않고 바로 보낸다
   const ch = window.BroadcastChannel && new BroadcastChannel('praise.' + S.code); let nearAt = 0, primeT;
   const isNear = () => Date.now() - nearAt < 5000;
-  function relay() { ch?.postMessage({ t: 's', songs: S.songs, pos: S.pos, look: S.look }); clearTimeout(primeT); primeT = setTimeout(() => primeFont(S.songs, S.look), 1500); }
-  if (ch) { ch.onmessage = e => { const d = e.data; if (d?.t === 'hello' || d?.t === 'here') { nearAt = Date.now(); if (d.t === 'hello') relay(); } else if (d?.t === 'num') numKey(d.k); else if (typeof d === 'number') d === 3 ? dark() : d === 2 ? jump() : d === 4 ? before() : d === 0 ? hideLyric() : move(d); }; setInterval(() => ch.postMessage({ t: 'beat' }), 1500); }
+  function relay() { ch?.postMessage({ t: 's', songs: S.songs, pos: outPos(), look: S.look, ck: S.ckey }); clearTimeout(primeT); primeT = setTimeout(() => primeFont(S.songs, S.look), 1500); }
+  if (ch) { ch.onmessage = e => { const d = e.data; if (d?.t === 'hello' || d?.t === 'here') { nearAt = Date.now(); if (d.t === 'hello') relay(); } else if (d?.t === 'num') numKey(d.k); else if (d?.t === 'air') airNum(d.n); else if (typeof d === 'number') d === 3 ? dark() : d === 2 ? jump() : d === 4 ? before() : d === 0 ? hideLyric() : move(d); }; setInterval(() => ch.postMessage({ t: 'beat' }), 1500); }
   let typing;
   const changed = (delay = 0) => { S.dirty = true; S.rev = Math.max(Date.now(), (S.rev || 0) + 1); shelve(); keep(); relay(); clearTimeout(typing); typing = setTimeout(() => { wantSongs = true; push(); }, delay); };
   const go = p => { if (!p) return; S.pos = p; wantPos = true; S.dirty = true; if (numBuf) setNum(''); keep(); relay(); push(); drawLive(); };
   async function newCode() {
-    try { const r = await fetch('/api/rooms', { method: 'POST' }); if (!r.ok) throw 0; Object.assign(S, await r.json(), { dirty: true, bkey: '' }); keep(); location.reload(); }
+    try { const r = await fetch('/api/rooms', { method: 'POST' }); if (!r.ok) throw 0; Object.assign(S, await r.json(), { dirty: true, bkey: '', ckey: '', air: '' }); keep(); location.reload(); }
     catch { toast('서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'); }
   }
 
@@ -598,6 +634,7 @@ function leader() {
       const sig = JSON.stringify([err, using, BG.cam.label(), all.map(d => [d.deviceId, d.label])]); if (camBox.dataset.sig === sig) return; camBox.dataset.sig = sig;
       camBox.replaceChildren(...[err && h('p', { className: 'bad' }, why),
         list.length > 0 && h('label', {}, '사용할 카메라', h('select', { id: 'camera', onchange: e => { const d = list.find(x => x.deviceId === e.target.value); if (d) choose(d); } }, lost && h('option', { value: '', selected: true }, `${BG.cam.label()} (연결 끊김)`), list.map((d, i) => h('option', { value: d.deviceId, selected: !lost && d.deviceId === using }, d.label || `카메라 ${i + 1}`)))),
+        h('button', { id: 'manycams', onclick: () => { kind = 'cam'; share(); } }, '휴대폰 여러 대 연결하기'),
         phone && phone.deviceId !== using && h('button', { className: 'main', id: 'useiphone', onclick: () => choose(phone) }, '아이폰 카메라로 바꾸기'),
         MAC && !phone && CHROMY && h('div', { className: 'tip' }, h('p', {}, h('b', {}, '아이폰 카메라는 사파리에서 열어야 잘 잡힙니다. '), '크롬은 아이폰이 연결돼 있어도 목록에 보여 주지 않는 경우가 있어요. 링크를 복사해 사파리 주소창에 붙여 넣으면 이 방이 곡과 함께 그대로 열립니다.'),
           h('button', { className: 'main', id: 'tosafari', onclick: () => { const u = `${location.origin}/lead#${S.code}.${S.key}`; navigator.clipboard.writeText(u).then(() => toast('복사했어요. 사파리를 열고 주소창에 붙여 넣으세요.')).catch(() => toast('복사하지 못했어요. 공유 → 다른 사람에게 자막 맡기기에서 복사해 주세요.')); } }, '사파리에서 열 링크 복사')),
@@ -811,12 +848,36 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
   {
     const e = (k, tag, p, ...kids) => V[k] = h(tag, p, ...kids);
     e('chips', 'div', { className: 'chips' }); V.now = stage(liveBg); V.nx = stage(null); e('hid', 'div', { className: 'hid' }, '가사 숨김'); V.now.el.append(V.hid); e('name', 'span'); e('num', 'span'); e('nmeta', 'div', { className: 'meta' }); e('pages', 'div', { className: 'pages' });
-    e('ntext', 'span', { className: 'ntext' }); e('list', 'h2', { className: 'lname' });
+    e('ntext', 'span', { className: 'ntext' }); e('list', 'h2', { className: 'lname' }); e('cams', 'div', { className: 'cams', hidden: true });
     e('hide', 'button', { onclick: () => hideLyric() }); e('dark', 'button', { onclick: () => dark() }); e('before', 'button', { onclick: () => before() });
     e('root', 'div', { className: 'live' },
       h('section', { className: 'now', 'aria-label': '지금 보이는 가사' }, V.now.el, h('div', { className: 'meta' }, V.name, V.num), h('div', { className: 'ctl' }, V.hide, V.dark, V.before),
         h('div', { className: 'under' }, h('div', { className: 'nx' }, V.nx.el, h('div', {}, V.nmeta, V.ntext)), info)),
-      h('section', { className: 'jump', 'aria-label': '누르면 바로 이동' }, V.list, V.chips, V.pages));
+      h('section', { className: 'jump', 'aria-label': '누르면 바로 이동' }, V.cams, V.list, V.chips, V.pages));
+  }
+  /* 카메라 전환: 누르면 바로 회중 화면 배경이 바뀐다. 가사는 그대로 위에 남는다 */
+  const setAir = a => { S.air = a; S.airAt = Date.now(); wantPos = true; S.dirty = true; keep(); relay(); push(); drawLive(); };
+  function airNum(n) { if (!n) return setAir(''); const c = RTC.cams().find(x => x.n === n); if (c) setAir('p:' + c.id); else if (n === 9 && PC) setAir('cam'); else toast(`${n}번 카메라는 연결돼 있지 않아요.`); }
+  const tiles = new Map(), mixBtn = h('button', { onclick: () => { S.cut = !S.cut; keep(); relay(); wantPos = true; S.dirty = true; push(); drawCams(); } }), airDim = h('input', { type: 'range', id: 'airdim', min: 0, max: 80, step: 5, 'aria-label': '카메라 어둡게', oninput: e => { S.look.airDim = +e.target.value; changed(200); drawLive(); } });
+  const camRow = h('div', { className: 'camrow' }); V.cams.append(h('div', { className: 'camhead' }, h('b', {}, '카메라'), mixBtn, h('label', {}, '어둡게', airDim), h('button', { onclick: () => { kind = 'cam'; share(); } }, '카메라 추가')), camRow);
+  function drawCams() {
+    const all = RTC.cams(), a = S.air || ''; V.cams.hidden = !all.length && !a; if (V.cams.hidden) return;
+    const want = [{ key: '', no: '0', name: '원래 배경' }, ...all.map(c => ({ key: 'p:' + c.id, no: c.n || '', name: c.name || `카메라 ${c.n || ''}`, id: c.id, live: c.live })), ...(PC || a === 'cam' ? [{ key: 'cam', no: '9', name: '이 PC 카메라' }] : [])];
+    if (a.startsWith('p:') && !want.some(w => w.key === a)) want.push({ key: a, no: '', name: '연결 끊김', id: a.slice(2), live: false });
+    for (const [k, t] of tiles) if (!want.some(w => w.key === k)) { t.el.remove(); tiles.delete(k); }
+    want.forEach((w, i) => {
+      let t = tiles.get(w.key);
+      if (!t) { t = { no: h('b'), name: h('span') }; t.v = w.id ? h('video', { muted: true, playsInline: true, autoplay: true }) : h('div', { className: 'ph' }, w.key === 'cam' ? 'CAM' : '배경'); t.el = h('button', { className: 'tile', onclick: () => setAir(w.key) }, t.v, t.no, t.name); tiles.set(w.key, t); }
+      if (camRow.children[i] !== t.el) camRow.insertBefore(t.el, camRow.children[i] || null);
+      t.no.textContent = w.no; t.name.textContent = w.id && !w.live && w.name !== '연결 끊김' ? w.name + ' 연결 중' : w.name; t.el.setAttribute('aria-pressed', a === w.key); t.el.title = PC && w.no !== '' ? `Shift+${w.no}` : '';
+      if (w.id) { const s = RTC.stream(w.id); if (t.v.srcObject !== s) { t.v.srcObject = s; if (s) t.v.play().catch(() => {}); } }
+    });
+    mixBtn.textContent = S.cut ? '전환: 바로' : '전환: 부드럽게'; if (document.activeElement !== airDim) airDim.value = S.look.airDim ?? 25;
+  }
+  let was = new Set();
+  addEventListener('praise-peer', () => { const now = new Set(RTC.cams().filter(c => c.live).map(c => c.id)); for (const c of RTC.cams()) if (c.live && !was.has(c.id)) toast(`${c.name || '카메라 ' + c.n}이 연결됐어요.`); was = now; if (tab === 'live') drawLive(); });
+  async function camLink() { // 카메라 키를 받아 이 화면과 회중 화면에서 영상을 받을 준비를 한다
+    if (!S.ckey) { const q = await fetch(`/api/rooms/${S.code}/cam`, { method: 'POST', headers: auth }); if (!q.ok) throw 0; S.ckey = (await q.json()).key; keep(); relay(); } if (RTC.can) RTC.eye(S.code, S.ckey, true); return S.ckey;
   }
   let chipSig = '', pageRef = null, pageSong = -1, cards = [], groups = [], first = null, introRef;
   const point = (list, i) => { list.forEach((c, n) => c.setAttribute('aria-current', n === i)); };
@@ -845,7 +906,7 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
     V.name.textContent = titleOf(s) + (s.key ? ` (${s.key})` : ''); V.num.textContent = p.wait ? '예배 전 화면' : p.title ? '제목 화면' : pages.length ? [pages[p.page].label, `${p.page + 1}/${pages.length}`].filter(Boolean).join('  ') : '';
     V.nmeta.textContent = nx ? (nx.title || nx.song !== p.song ? '다음 곡: ' + titleOf(S.songs[nx.song]) : ['다음', pages[nx.page].label].filter(Boolean).join(': ')) : '마지막 페이지';
     const ng = nx && pagesOf(S.songs[nx.song])[nx.page]; V.ntext.textContent = nx?.title ? '제목 화면' : ng ? ng.lines.join(' / ') : '';
-    liveBg.set(...sceneBg(s, S.look, p.wait));
+    liveBg.set(...airBg(sceneBg(s, S.look, p.wait), outPos(), S.look)); drawCams();
     const c = V.chips.children[p.song], left = V.chips.scrollLeft; if (c.offsetLeft < left || c.offsetLeft + c.offsetWidth > left + V.chips.clientWidth) V.chips.scrollLeft = c.offsetLeft - 20;
     // 지금 페이지가 목록 밖에 있으면 목록만 움직인다
     if (cur) { const a = V.pages.getBoundingClientRect(), g = cur.closest('.part'), c0 = cur.getBoundingClientRect(), b = { top: g.querySelector('.pg') === cur ? g.getBoundingClientRect().top : c0.top, bottom: c0.bottom }; if (b.top < a.top + 4) V.pages.scrollTop += b.top - a.top - 8; else if (b.bottom > a.bottom - 4) V.pages.scrollTop += Math.min(b.bottom - a.bottom + 8, b.top - a.top - 8); }
@@ -872,6 +933,7 @@ const key = t => PC ? ` (${t})` : '';
   }
   const onKey = e => {
     if (tab !== 'live' || dlg.open || libDlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.shiftKey && /^Digit\d$/.test(e.code)) { e.preventDefault(); if (!e.repeat) airNum(+e.code[5]); return; }
     if (!e.repeat && numKey(e.key)) return e.preventDefault();
     if (e.code === 'KeyG') return jump(); if (e.code === 'KeyK') return dark(); if (e.code === 'KeyW') return before();
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { if (e.repeat) return e.preventDefault(); if (e.key === ' ' && e.target.closest?.('button')) return; e.preventDefault(); move(1); }
@@ -892,8 +954,9 @@ const key = t => PC ? ` (${t})` : '';
   async function cueKey() { if (!S.bkey) { const q = await fetch(`/api/rooms/${S.code}/board`, { method: 'POST', headers: auth }); if (!q.ok) throw 0; S.bkey = (await q.json()).key; keep(); } return S.bkey; }
   async function share() {
     if (kind === 'cue') try { await cueKey(); } catch { kind = 'sing'; toast('찬양 인도자 QR을 만들지 못했어요. 연결 상태를 확인해 주세요.'); }
-    const root = location.origin + '/' + S.code, url = kind === 'sing' ? root : root + '/board' + (kind === 'cue' ? '#' + S.bkey : ''), lead = `${location.origin}/lead#${S.code}.${S.key}`;
-    const KIND = { sing: ['싱어', '카메라로 찍으면 가사가 열려요'], play: ['연주자', '카메라로 찍으면 싱크보드가 열려요'], cue: ['찬양 인도자', '카메라로 찍으면 신호를 보낼 수 있어요'] };
+    try { await camLink(); } catch { if (kind === 'cam') { kind = 'sing'; toast('카메라 QR을 만들지 못했어요. 연결 상태를 확인해 주세요.'); } }
+    const root = location.origin + '/' + S.code, url = kind === 'cam' ? root + '/cam#' + S.ckey : kind === 'sing' ? root : root + '/board' + (kind === 'cue' ? '#' + S.bkey : ''), lead = `${location.origin}/lead#${S.code}.${S.key}`;
+    const KIND = { sing: ['싱어', '카메라로 찍으면 가사가 열려요'], play: ['연주자', '카메라로 찍으면 싱크보드가 열려요'], cue: ['찬양 인도자', '카메라로 찍으면 신호를 보낼 수 있어요'], cam: ['카메라', '아이폰으로 찍으면 카메라가 됩니다'] };
     const copy = (t, m) => navigator.clipboard ? navigator.clipboard.writeText(t).then(() => toast(m)).catch(() => toast('복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.')) : toast('복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.');
     const pinBox = h('div', {}, h('p', {}, `PC에서 ${location.host}에 들어가 연결 번호를 입력하세요. 휴대폰과 PC 어느 쪽에서나 넘길 수 있습니다.`), h('button', { onclick: async e => {
       const b = e.currentTarget; b.disabled = true;
@@ -901,11 +964,11 @@ const key = t => PC ? ` (${t})` : '';
       catch { b.disabled = false; dlg.close(); toast('번호를 받지 못했어요. 연결 상태를 확인해 주세요.'); }
     } }, 'PC 연결 번호 받기'));
     dlg.replaceChildren(h('div', { className: 'share' }, h('div', { className: 'tabs' }, Object.entries(KIND).map(([k, v]) => h('button', { 'aria-pressed': k === kind, onclick: () => { kind = k; share(); } }, v[0]))), h('h2', {}, KIND[kind][1]), qrSvg(url),
-      h('div', { className: 'board', 'aria-label': '방 번호 ' + S.code }, [...S.code].map(c => h('b', {}, c))), h('div', { className: 'url' }, kind === 'cue' ? '찬양 인도자에게만 보여 주세요. 이 QR로 들어온 사람은 신호를 보낼 수 있습니다.' : url),
+      h('div', { className: 'board', 'aria-label': '방 번호 ' + S.code }, [...S.code].map(c => h('b', {}, c))), h('div', { className: 'url' }, kind === 'cam' ? '카메라로 쓸 휴대폰마다 이 QR을 찍으세요. 맥과 같은 와이파이여야 하고, 8대까지 연결됩니다.' : kind === 'cue' ? '찬양 인도자에게만 보여 주세요. 이 QR로 들어온 사람은 신호를 보낼 수 있습니다.' : url),
       h('div', { className: 'btns' }, h('button', { className: 'rose', onclick: () => { dlg.close(); copy(url, `${KIND[kind][0]}용 링크를 복사했어요.`); } }, `${KIND[kind][0]}용 링크 복사`),
         h('button', { className: 'bare', onclick: () => dlg.close() }, '닫기')),
       h('details', {}, h('summary', {}, 'PC에서 넘기기'), pinBox),
-      h('details', {}, h('summary', {}, '빔프로젝터에 띄우기'), h('p', {}, '프로젝터가 연결된 PC에서 아래 주소를 열면 가사와 배경만 나옵니다.'), h('p', { className: 'url' }, root + '/screen'), h('button', { onclick: () => { dlg.close(); copy(root + '/screen', '스크린 주소를 복사했어요.'); } }, '스크린 주소 복사')),
+      h('details', {}, h('summary', {}, '빔프로젝터에 띄우기'), h('p', {}, '프로젝터가 연결된 PC에서 아래 주소를 열면 가사와 배경만 나옵니다.'), h('p', { className: 'url' }, root + '/screen'), h('button', { onclick: () => { dlg.close(); copy(root + '/screen' + (S.ckey ? '#' + S.ckey : ''), '스크린 주소를 복사했어요.'); } }, '스크린 주소 복사')),
       h('details', {}, h('summary', {}, '다른 사람에게 자막 맡기기'), h('p', {}, '이 링크를 가진 사람은 가사를 넘기고 고칠 수 있어요. 함께 진행할 사람에게만 보내세요.'), h('button', { onclick: () => { dlg.close(); copy(lead, '자막용 링크를 복사했어요.'); } }, '자막용 링크 복사'))));
     if (!dlg.open) dlg.showModal();
   }
@@ -922,24 +985,24 @@ const key = t => PC ? ` (${t})` : '';
     lib: d => { if (d.by !== me) takeLib(d.songs); },
     cues: d => { if ((d?.at || 0) > (S.look.cues?.at || 0)) { S.look.cues = d; changed(); } }, // 찬양 인도자의 멘트도 이 기기에 함께 보관
     state: d => {
-      if (!d.by || needLib) { needLib = false; syncLib(); cueKey().catch(() => {}); }
+      if (!d.by || needLib) { needLib = false; syncLib(); cueKey().catch(() => {}); camLink().catch(() => {}); }
       if (d.by === me) return;
       // 새로 연결됐을 때는 더 나중에 고친 쪽을 따른다 (오래된 기기가 새 목록을 덮지 않게)
       if (!d.by && (S.rev || 0) > (d.rev || 0)) { wantSongs = true; return push(); }
       if (!d.by && S.dirty) { if ((S.rev || 0) === (d.rev || 0)) { wantPos = true; return push(); } S.dirty = wantSongs = wantPos = false; }
       const typingNow = body.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
-      if (!d.by && JSON.stringify([d.songs, d.pos, d.look]) === JSON.stringify([S.songs, S.pos, S.look])) return;
+      if (!d.by && JSON.stringify([d.songs, d.pos, d.look]) === JSON.stringify([S.songs, outPos(), S.look])) return;
       if (S.dirty) return;
       const first = !S.songs.length && d.songs.length && !typingNow;
-      S.rev = d.rev; S.songs = d.songs; S.pos = d.pos; S.look = { ...NOLOOK, ...d.look }; useLook(S.look); hold(); relay(); sel = Math.max(0, Math.min(sel, S.songs.length - 1)); keep();
+      S.rev = d.rev; S.songs = d.songs; takePos(d.pos); S.look = { ...NOLOOK, ...d.look }; useLook(S.look); hold(); relay(); sel = Math.max(0, Math.min(sel, S.songs.length - 1)); keep();
       if (first) show('live'); else if (tab === 'bg') softBg(); else if (tab !== 'edit') draw(); else if (typingNow) toast('다른 기기에서 곡 목록을 바꿨어요.', '새로 보기', drawEdit); else drawEdit();
     },
-    pos: d => { if (d.by === me || S.dirty) return; S.pos = clampPos(S.songs, d); keep(); relay(); drawLive(); }
+    pos: d => { if (d.by === me || S.dirty) return; takePos(clampPos(S.songs, d)); S.air = d.air || ''; S.cut = !!d.cut; keep(); relay(); drawLive(); }
   });
 }
 
 // 아이폰에서 가사·싱크보드 화면을 홈 화면에 추가하면 첫 화면이 아니라 지금 보던 방이 열리게 한다
 if (/iPhone|iPad|iPod/.test(navigator.userAgent) && /^\/\d{5}/.test(location.pathname)) document.querySelector('link[rel=manifest]')?.remove();
-const room = location.pathname.match(/^\/(\d{5})(?:\/(screen|board))?$/);
-room ? room[2] === 'board' ? board(room[1]) : viewer(room[1], !!room[2]) : location.pathname === '/lead' ? leader() : home();
+const room = location.pathname.match(/^\/(\d{5})(?:\/(screen|board|cam))?$/);
+room ? room[2] === 'board' ? board(room[1]) : room[2] === 'cam' ? camera(room[1]) : viewer(room[1], !!room[2]) : location.pathname === '/lead' ? leader() : home();
 })();

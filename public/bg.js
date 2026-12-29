@@ -139,6 +139,7 @@
   addEventListener('storage', e => { if (e.key === 'praise.cam' && cam.users.size) cam.restart(); });
 
   // 배경 한 겹. set(id, 어둡기%)으로 바꾼다.
+  const isPeer = n => /^p:/.test(n || '');
   function layer(urlOf, useCam) {
     const el = document.createElement('div'), veil = document.createElement('div'); el.className = 'bg'; veil.className = 'veil'; el.append(veil); el.setAttribute('aria-hidden', 'true');
     let id = '', node = null, raf = 0, last = 0;
@@ -155,16 +156,28 @@
     }
     const wake = () => { last = 0; if (!raf && P[id]) raf = requestAnimationFrame(frame); };
     new ResizeObserver(wake).observe(el);
-    function build() {
-      const old = node; node = null;
-      if (old?.srcObject !== undefined && old.tagName === 'VIDEO') setTimeout(() => cam.drop(old), 700);
-      if (id === 'cam') { if (useCam) { node = document.createElement('video'); node.muted = true; node.playsInline = true; node.autoplay = true; cam.add(node); } }
+    const drop = n => { if (n.tagName === 'VIDEO') { if (n.dataset.cam) cam.drop(n); else n.srcObject = null; } n.remove(); };
+    // 새 배경이 실제로 그려진 뒤에 옛 배경을 치운다. 카메라를 바꿀 때 검은 화면이 끼지 않는다
+    function build(cut) {
+      const olds = [...el.querySelectorAll('.pic')]; node = null; let video = false;
+      if (id === 'cam') { if (useCam) { node = document.createElement('video'); node.dataset.cam = 1; video = true; } }
+      else if (isPeer(id)) { node = document.createElement('video'); video = true; }
       else if (isImg(id)) { node = document.createElement('img'); node.alt = ''; node.onerror = () => { node && (node.style.visibility = 'hidden'); }; node.src = urlOf(id); } else if (P[id]) node = document.createElement('canvas');
-      if (node) { node.className = 'pic in'; node.addEventListener('animationend', e => e.target.classList.remove('in')); el.insertBefore(node, veil); }
-      if (old) node ? setTimeout(() => old.remove(), 700) : old.remove();
+      if (!node) { olds.forEach(drop); return; }
+      const me = node; let shown = false; me.className = 'pic';
+      const show = () => { if (shown) return; shown = true; me.style.opacity = ''; if (!cut) { me.classList.add('in'); me.addEventListener('animationend', () => me.classList.remove('in'), { once: true }); } setTimeout(() => olds.forEach(drop), cut ? 60 : 700); };
+      if (video) {
+        me.muted = true; me.playsInline = true; me.autoplay = true; me.style.opacity = 0; el.insertBefore(me, veil);
+        if (id === 'cam') cam.add(me); else { me.srcObject = window.RTC?.stream(id.slice(2)) || null; me.play().catch(() => {}); }
+        me.requestVideoFrameCallback ? me.requestVideoFrameCallback(show) : me.addEventListener('playing', show, { once: true }); setTimeout(show, 3000);
+      } else { el.insertBefore(me, veil); if (me.tagName === 'IMG' && !me.complete && cut) { me.style.opacity = 0; me.onload = show; setTimeout(show, 1500); } else show(); }
       wake();
     }
-    return { el, set(n, dim) { n = P[n] || isImg(n) || n === 'cam' ? n : ''; el.hidden = !n; veil.style.opacity = n ? dim / 100 : 0; if (n !== id) { id = n; build(); } else wake(); }, retry(n) { if (n === id && node?.style.visibility === 'hidden') { node.src = urlOf(id) + '?r=' + Date.now(); node.style.visibility = ''; } } };
+    return { el, set(n, dim, whole, cut) {
+      n = P[n] || isImg(n) || n === 'cam' || isPeer(n) ? n : ''; el.hidden = !n; veil.style.opacity = n ? dim / 100 : 0;
+      if (n !== id) { id = n; build(cut); return; }
+      if (isPeer(n) && node) { const s = window.RTC?.stream(n.slice(2)); if (s && node.srcObject !== s) { node.srcObject = s; node.play().catch(() => {}); } } wake();
+    }, retry(n) { if (n === id && node?.style.visibility === 'hidden') { node.src = urlOf(id) + '?r=' + Date.now(); node.style.visibility = ''; } } };
   }
   window.BG = { cam, presets: P, isImg, thumb, layer };
 })();

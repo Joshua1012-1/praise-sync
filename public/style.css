@@ -387,3 +387,22 @@ body{--foot:0px!important}
 .cambox{display:grid;gap:8px}.cambox p,.cambox ol{margin:0}.cambox ol{padding-left:22px;display:grid;gap:4px;font-size:15px}.cambox summary{cursor:pointer;font-weight:600;min-height:36px;align-content:center}
 
 .cambox .tip{display:grid;gap:8px;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:12px}
+
+/* 카메라 전환 */
+.cams{display:grid;gap:6px;margin-bottom:8px;min-width:0}.cams[hidden]{display:none}
+.camhead{display:flex;align-items:center;gap:8px;font-size:14px}.camhead b{font-size:16px}.camhead button{min-height:34px;padding:0 10px;font-size:14px;white-space:nowrap}.camhead label{display:flex;align-items:center;gap:6px;flex:1;min-width:0;white-space:nowrap;font-size:14px}.camhead input{min-height:28px;margin:0;min-width:40px;flex:1}
+.camrow{display:flex;gap:8px;overflow-x:auto;padding:4px;overscroll-behavior:contain}
+.tile{position:relative;flex:none;width:136px;aspect-ratio:16/9;min-height:0;padding:0;overflow:hidden;border:0;border-radius:6px;background:#111;color:#fff}
+.tile video,.tile .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tile .ph{display:grid;place-items:center;background:var(--violet);font-size:15px}
+.tile b{position:absolute;left:0;top:0;background:#000b;padding:0 8px;font-size:15px;line-height:1.5;border-radius:0 0 6px 0}.tile b:empty{display:none}.tile span{position:absolute;left:0;right:0;bottom:0;background:#000a;font-size:12px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;text-align:left}
+.tile[aria-pressed=true]{box-shadow:0 0 0 4px #e5122d}.tile[aria-pressed=true] b{background:#e5122d}
+.camera{position:fixed!important;inset:0;background:#000;color:#fff;overflow:hidden}.camera video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.camera video.mirror{transform:scaleX(-1)}
+.camera.onair::after{content:'';position:absolute;inset:0;border:10px solid #e5122d;pointer-events:none}
+.tally{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));font-size:22px;font-weight:700;background:#000a;border-radius:6px;padding:4px 14px}.tally:empty{display:none}.onair .tally{background:#e5122d}
+.turn{position:absolute;left:50%;top:40%;transform:translateX(-50%);background:#fff;color:#111;border-radius:6px;padding:8px 18px;font-size:20px;font-weight:700;white-space:nowrap}.turn[hidden]{display:none}
+.cbar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#000b;padding:10px max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}.cbar .cmsg{flex:1 1 260px;margin:0}.cbar label{display:flex;align-items:center;gap:8px;white-space:nowrap}.cbar input,.cbar select{margin:0;width:150px}.cbtn{display:flex;gap:8px}.cbtn [hidden]{display:none}.cbtn button{white-space:nowrap}
+@media(max-width:699px){.tile{width:112px}.camhead label{display:none}.camhead button:last-child{margin-left:auto}}
+.live .jump:has(>.cams:not([hidden])){grid-template-rows:auto auto auto minmax(0,1fr)}
+@media(orientation:landscape) and (max-height:500px){.live .jump:has(>.cams:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}}
+.cbar input,.cbar select,.cbtn button:not(.rose){color:#111;background:#fff}
+@media(max-width:699px){.cbar{flex-direction:column;align-items:stretch}.cbar .cmsg{flex:none}.cbar input{flex:1}.cbtn button,.cbtn select{flex:1}}

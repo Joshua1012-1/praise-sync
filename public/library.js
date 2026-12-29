@@ -23,7 +23,7 @@
   // 리스트에 함께 저장하는 자막 설정
   function cleanLook(l) {
     const o = {}; for (const k of ['name', 'theme', 'font', 'bg', 'pos']) o[k] = txt(l?.[k], 40);
-    for (const k of ['lines', 'size', 'lh', 'ls', 'dim']) if (Number.isFinite(l?.[k])) o[k] = l[k];
+    for (const k of ['lines', 'size', 'lh', 'ls', 'dim', 'airDim']) if (Number.isFinite(l?.[k])) o[k] = l[k];
     o.join = !!l?.join; o.noTitle = !!l?.noTitle; o.noIntro = !!l?.noIntro; const w = l?.wait; if (w) o.wait = { title: txt(w.title, 60), sub: txt(w.sub, 80), bg: txt(w.bg, 40), dim: Number.isFinite(w.dim) ? w.dim : 30, only: !!w.only }; o.imgs = (Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)).slice(0, 8); return o;
   }
   // 같은 곡은 나중에 고친 쪽을 남긴다. 바뀐 곡 목록을 돌려준다.
