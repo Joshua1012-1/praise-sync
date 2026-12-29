@@ -58,7 +58,7 @@ async function handle(req, res) {
     return json(res, 200, { code, key });
   }
 
-  // PC 연결: 팀장 기기에서 받은 6자리 번호를 PC에 넣으면 진행 권한이 넘어간다 (5분, 한 번만)
+  // PC 연결: 자막 기기에서 받은 6자리 번호를 PC에 넣으면 진행 권한이 넘어간다 (5분, 한 번만)
   if (p === '/api/pair' && req.method === 'POST') {
     const now = Date.now(); misses = misses.filter(t => now - t < 300e3);
     if (misses.length >= 100) return json(res, 429, { error: 'slow' });
@@ -86,7 +86,7 @@ async function handle(req, res) {
     if (!same(r.key, String(req.headers['x-leader-key'] || ''))) return json(res, 403, { error: 'key' });
     if (pm[2] === 'board') { if (url.searchParams.has('clear')) { r.sig = null; cast(pm[1], 'sig', sigOut(r), ['lead', 'board']); } return json(res, 200, { key: boardKey(r.key) }); }
     if (pm[2] === 'lib') {
-      // 팀장 기기끼리 보관함을 맞춘다. 서버에는 잠시만 있고, 실제 보관은 각 기기가 한다.
+      // 자막 기기끼리 보관함을 맞춘다. 서버에는 잠시만 있고, 실제 보관은 각 기기가 한다.
       const b = JSON.parse((await raw(req, MAX_LIB)).toString() || '{}'), mine = new Map((Array.isArray(b.songs) ? b.songs : []).map(clean).filter(Boolean).map(x => [x.id, x]));
       const size = [...mine.values()].reduce((n, x) => n + (x.updated > (r.lib.get(x.id)?.updated || -1) ? JSON.stringify(x).length - (r.lib.has(x.id) ? JSON.stringify(r.lib.get(x.id)).length : 0) : 0), 0);
       if (r.libSize + size > MAX_LIB || libTotal + size > MAX_LIB_TOTAL) return json(res, 507, { error: 'full' });
@@ -128,7 +128,7 @@ async function handle(req, res) {
     let r = rooms.get(code);
     if (r && !same(r.key, key)) return json(res, 403, { error: 'key' });
     if (!r) {
-      // 서버가 재시작되면 팀장 기기에 저장된 내용으로 같은 방을 되살린다
+      // 서버가 재시작되면 자막 기기에 저장된 내용으로 같은 방을 되살린다
       if (!Array.isArray(b.songs)) return json(res, 404, { error: 'gone' });
       if (rooms.size >= MAX_ROOMS) return json(res, 503, { error: 'full' });
       r = newRoom(key); rooms.set(code, r);

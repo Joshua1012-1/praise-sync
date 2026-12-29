@@ -35,7 +35,7 @@ h1,h2,h3,p{margin:0}
 .board{display:flex;gap:6px;justify-content:center}
 .board b{width:52px;height:70px;display:grid;place-items:center;background:#fff;color:var(--deep);font-size:44px;line-height:1;font-weight:700;border-radius:3px;border-bottom:5px solid var(--rose);font-variant-numeric:tabular-nums}
 
-/* 팀장 */
+/* 자막 */
 body{--top:calc(66px + env(safe-area-inset-top));--foot:calc(87px + env(safe-area-inset-bottom))}
 .bar{position:fixed;top:0;left:0;right:0;height:var(--top);z-index:5;background:var(--violet);color:#fff;display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
 .tabs{display:flex;background:var(--deep);border-radius:8px;padding:3px}
@@ -139,7 +139,7 @@ input[type=range]{accent-color:var(--violet);padding:0;border:0;display:block}
 .fonts button{padding:10px;min-height:86px;display:grid;gap:4px;align-content:center}.fonts span{font-size:25px;line-height:1.3;white-space:nowrap}.fonts small{font-weight:400;font-size:13px}
 .fonts button[aria-pressed=true]{background:var(--violet);color:#fff}
 .home .line{background:transparent;color:#fff;border-color:#a595d4}
-.homeqr{display:flex;gap:16px;width:min(100%,360px)}.homeqr figure{margin:0;flex:1;text-align:center;font-size:14px}.homeqr svg{width:100%;height:auto;background:#fff;border-radius:4px;display:block;margin-bottom:6px}
+.homeqr{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;width:min(100%,600px)}.homeqr figure{margin:0;flex:0 1 164px;min-width:140px;text-align:center;font-size:14px}.homeqr svg{width:100%;height:auto;background:#fff;border-radius:4px;display:block;margin-bottom:6px}
 .share .tabs button{padding:0 18px}
 
 /* 발표자 보기 */
@@ -239,3 +239,6 @@ dialog.lib{width:min(96vw,620px);height:min(92dvh,760px)}
 
 .sig.none .sn{display:none}
 @media(min-width:1000px) and (hover:hover) and (pointer:fine){.wrap:has(>.live){padding-bottom:150px}}
+
+.home .mine-go{width:min(100%,360px);display:grid}.home .mine-go button{min-height:60px;font-size:18px}.homeqr svg{display:block}
+.home form button:not(.rose):not(.line){color:var(--ink)}

@@ -169,14 +169,14 @@ function fit(box, song, page, scale, big) {
 function home() {
   tint('#2b1d4f');
   const input = h('input', { id: 'code', inputMode: 'numeric', maxLength: 6, autocomplete: 'off', placeholder: '00000' });
-  const last = store.get('praise.last'), add = h('button', { onclick: install }, '홈 화면에 추가'); add.hidden = installed(); onInstall = () => { add.hidden = installed(); };
-  const enter = h('button', { className: 'rose' }, '가사 보기');
-  input.addEventListener('input', () => { enter.textContent = input.value.replace(/\D/g, '').length === 6 ? 'PC 연결하기' : '가사 보기'; });
   const mine = store.get('praise.lead');
+  const last = store.get('praise.last'), add = h('button', { onclick: install }, '홈 화면에 추가'); add.hidden = installed(); onInstall = () => { add.hidden = installed(); };
+  const enter = h('button', { className: mine ? '' : 'rose' }, '가사 보기');
+  input.addEventListener('input', () => { enter.textContent = input.value.replace(/\D/g, '').length === 6 ? 'PC 연결하기' : '가사 보기'; });
   const pair = async pin => {
     try {
       const q = await fetch('/api/pair', { method: 'POST', body: JSON.stringify({ pin }) });
-      if (q.ok) { const d = await q.json(); location.href = `/lead#${d.code}.${d.key}`; } else toast(q.status === 429 ? '잠시 뒤에 다시 해 주세요.' : '맞지 않거나 시간이 지난 번호예요. 팀장 화면에서 새 번호를 받아 주세요.');
+      if (q.ok) { const d = await q.json(); location.href = `/lead#${d.code}.${d.key}`; } else toast(q.status === 429 ? '잠시 뒤에 다시 해 주세요.' : '맞지 않거나 시간이 지난 번호예요. 자막 화면에서 새 번호를 받아 주세요.');
     } catch { toast('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.'); }
   };
   const start = async e => {
@@ -189,13 +189,14 @@ function home() {
     } catch { e.target.disabled = false; toast('서버에 연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'); }
   };
   app.replaceChildren(h('main', { className: 'home' },
-    h('div', {}, h('h1', {}, 'Praise Lyric'), h('p', {}, '팀장이 넘기면 모두의 찬양 가사가 같이 넘어갑니다.')),
+    h('div', {}, h('h1', {}, 'Praise Lyric'), h('p', {}, '자막 담당이 넘기면 모두의 찬양 가사가 같이 넘어갑니다.')),
+    mine && h('div', { className: 'mine-go' }, h('button', { className: 'rose', onclick: start }, '내 찬양 목록 이어서 하기')),
     h('form', { onsubmit: e => { e.preventDefault(); const v = input.value.replace(/\D/g, ''); v.length === 5 ? location.href = '/' + v : v.length === 6 ? pair(v) : toast('번호 5자리나 PC 연결 번호 6자리를 입력해 주세요.'); } },
-      h('label', {}, '팀장 화면에 보이는 번호', input), enter,
+      h('label', {}, '자막 화면에 보이는 번호', input), enter,
       h('button', { type: 'button', className: 'line', onclick: () => { const v = input.value.replace(/\D/g, ''); v.length === 5 ? location.href = `/${v}/board` : toast('방 번호 5자리를 입력해 주세요.'); } }, '연주자용 싱크보드 보기'),
       last && !mine && h('button', { type: 'button', className: 'line', onclick: () => { location.href = last; } }, `지난번 방 ${last.match(/\d{5}/)} 다시 열기`)),
-    mine && h('div', { className: 'homeqr' }, [['싱어: 가사', ''], ['연주자: 싱크보드', '/board']].map(([t, p]) => h('figure', {}, qrSvg(location.origin + '/' + mine.code + p), h('figcaption', {}, t)))),
-    h('div', { className: 'leadbox' }, h('button', { onclick: start }, mine ? '내 찬양 목록 이어서 하기' : '팀장으로 시작하기'), add, h('p', { style: 'font-size:14px' }, '휴대폰에서 진행하던 목록을 PC로 가져오려면 PC 연결 번호 6자리를 입력하세요.'))));
+    mine && h('div', { className: 'homeqr' }, [['싱어: 가사', ''], ['연주자: 싱크보드', '/board'], ...(mine.bkey ? [['찬양 인도자: 신호', '/board#' + mine.bkey]] : [])].map(([t, p]) => h('figure', {}, qrSvg(location.origin + '/' + mine.code + p), h('figcaption', {}, t)))),
+    h('div', { className: 'leadbox' }, !mine && h('button', { onclick: start }, '자막으로 시작하기'), add, h('p', { style: 'font-size:14px' }, '휴대폰에서 진행하던 목록을 PC로 가져오려면 PC 연결 번호 6자리를 입력하세요.'))));
 }
 
 /* ---------- 팀원 화면 ---------- */
@@ -222,7 +223,7 @@ function viewer(code, screen) {
     const hint = h('div', { className: 'hint' }, '스크린으로 쓸 모니터에 이 창을 옮기고, 화면을 두 번 누르면 전체 화면이 됩니다.'); root.append(hint);
     let idle; const awake = () => { root.classList.add('mouse'); clearTimeout(idle); idle = setTimeout(() => root.classList.remove('mouse'), 3500); };
     addEventListener('mousemove', awake); awake(); root.addEventListener('dblclick', full);
-    // 같은 PC의 팀장 화면으로 방향키를 전달
+    // 같은 PC의 자막 화면으로 방향키를 전달
     const ch = window.BroadcastChannel && new BroadcastChannel('praise.' + code);
     addEventListener('keydown', e => {
       const d = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key) ? 1 : ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key) ? -1 : e.code === 'KeyB' ? 0 : e.code === 'KeyG' ? 2 : null;
@@ -235,7 +236,7 @@ function viewer(code, screen) {
     useLook(look); const wantBg = bgOf(songs[clampPos(songs, pos).song], look), show = !waiting && wantBg && (screen || !pref.nobg);
     bg.set(show ? wantBg : '', look.dim); root.classList.toggle('onbg', !!show); bgBtn.hidden = !wantBg; bgBtn.textContent = pref.nobg ? '배경 켜기' : '배경 끄기'; theme.hidden = !!show;
     root.classList.toggle('light', pref.light && !show && !screen); tint(screen ? '#000000' : pref.light && !show ? '#ffffff' : '#1a1133'); theme.textContent = pref.light ? '어두운 화면' : '밝은 화면';
-    if (waiting) return msg(['팀장을 기다리고 있어요.', '팀장이 들어오면 가사가 바로 나타납니다.']);
+    if (waiting) return msg(['자막 담당을 기다리고 있어요.', '자막 담당이 들어오면 가사가 바로 나타납니다.']);
     if (!songs.some(s => pagesOf(s).length)) return msg(['아직 등록된 가사가 없어요.']);
     const p = clampPos(songs, pos), s = songs[p.song], n = pagesOf(s);
     name.textContent = titleOf(s) + (s.key ? ` (${s.key})` : '');
@@ -256,9 +257,10 @@ function viewer(code, screen) {
 
 /* ---------- 싱크보드 ---------- */
 function board(code) {
-  document.title = '싱크보드 ' + code; tint('#1a1133');
+  tint('#1a1133');
   const key = location.hash.match(/^#([0-9a-f]{20})$/)?.[1]; // 있으면 인도자, 없으면 연주자(보기만)
   store.set('praise.last', `/${code}/board` + location.hash);
+  document.title = (key ? '찬양 인도자 ' : '싱크보드 ') + code;
   let songs = [], pos = { song: 0, page: 0 }, waiting = true, sig = null, padKey = '';
   const lost = h('div', { className: 'lost', hidden: true }, '연결이 끊겼어요. 다시 연결하는 중…');
   const title = h('h1'), tone = h('b', { className: 'tone' }), parts = h('ol', { className: 'parts' }), after = h('p', { className: 'after' });
@@ -267,7 +269,7 @@ function board(code) {
   async function send(b, el) {
     try {
       const r = await fetch(`/api/rooms/${code}/signal`, { method: 'POST', headers: { 'X-Board-Key': key }, body: JSON.stringify(b) });
-      if (!r.ok) return toast(r.status === 403 ? '이 QR은 더 이상 쓸 수 없어요. 팀장에게 새 인도자 QR을 받아 주세요.' : '팀장이 들어온 뒤에 보낼 수 있어요.');
+      if (!r.ok) return toast(r.status === 403 ? '이 QR은 더 이상 쓸 수 없어요. 자막 담당에게 새 찬양 인도자 QR을 받아 주세요.' : '자막 담당이 들어온 뒤에 보낼 수 있어요.');
       navigator.vibrate?.(30); if (el) { el.classList.add('sent'); setTimeout(() => el.classList.remove('sent'), 700); } return true;
     } catch { toast('보내지 못했어요. 인터넷을 확인해 주세요.'); }
   }
@@ -282,7 +284,7 @@ function board(code) {
       h('form', { onsubmit: async e => { e.preventDefault(); if (text.value.trim() && await send({ text: text.value })) text.value = ''; } }, text, h('button', {}, '보내기'), h('button', { type: 'button', onclick: () => send({ text: '' }) }, '지우기')));
   }
   function draw() {
-    if (waiting) { title.textContent = '싱크보드 ' + code; tone.hidden = true; parts.replaceChildren(); say.textContent = '팀장을 기다리고 있어요'; when.textContent = after.textContent = ''; return; }
+    if (waiting) { title.textContent = (key ? '찬양 인도자 ' : '싱크보드 ') + code; tone.hidden = true; parts.replaceChildren(); say.textContent = '자막 담당을 기다리고 있어요'; when.textContent = after.textContent = ''; return; }
     const p = clampPos(songs, pos), s = songs[p.song], n = pagesOf(s);
     title.textContent = s ? titleOf(s) : '등록된 곡이 없어요'; tone.hidden = !s?.key; tone.textContent = s?.key ? s.key + ' 키' : '';
     parts.replaceChildren(...partsOf(s).map(q => { const on = p.page >= q.from && p.page <= q.to; return h('li', { 'aria-current': on, className: p.page > q.to ? 'past' : '' }, q.label || '가사', on && q.to > q.from ? h('small', {}, ` ${p.page - q.from + 1}/${q.to - q.from + 1}`) : ''); }));
@@ -302,7 +304,7 @@ function board(code) {
   });
 }
 
-/* ---------- 팀장 화면 ---------- */
+/* ---------- 자막 화면 ---------- */
 function leader() {
   tint('#2b1d4f');
   const me = uid();
@@ -366,7 +368,7 @@ function leader() {
   const changed = (delay = 0) => { S.dirty = true; S.rev = Math.max(Date.now(), (S.rev || 0) + 1); shelve(); keep(); clearTimeout(typing); typing = setTimeout(() => { wantSongs = true; push(); }, delay); };
   const go = p => { if (!p) return; S.pos = p; wantPos = true; S.dirty = true; keep(); push(); drawLive(); };
   async function newCode() {
-    try { const r = await fetch('/api/rooms', { method: 'POST' }); if (!r.ok) throw 0; Object.assign(S, await r.json(), { dirty: true }); keep(); location.reload(); }
+    try { const r = await fetch('/api/rooms', { method: 'POST' }); if (!r.ok) throw 0; Object.assign(S, await r.json(), { dirty: true, bkey: '' }); keep(); location.reload(); }
     catch { toast('서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'); }
   }
 
@@ -408,7 +410,7 @@ function leader() {
   function jump() { const t = target(); if (t) go(t); }
   function drawSig() {
     const ms = sig ? Date.now() - sig.at : 0; panel.classList.toggle('fresh', !!sig && ms < FRESH); panel.classList.toggle('none', !sig); panel.classList.toggle('away', !sig && tab !== 'live');
-    sText.textContent = sig ? sig.text : '인도자의 신호가 여기에 떠요'; sWhen.textContent = sig ? agoText(ms) : ''; const t = target(); sGo.hidden = !t; sClr.hidden = !sig;
+    sText.textContent = sig ? sig.text : '찬양 인도자의 신호가 여기에 떠요'; sWhen.textContent = sig ? agoText(ms) : ''; const t = target(); sGo.hidden = !t; sClr.hidden = !sig;
     if (t) { const g = pagesOf(S.songs[t.song])[t.page]; sGo.textContent = `${t.song !== S.pos.song ? titleOf(S.songs[t.song]) : g.label || t.page + 1 + '페이지'} 띄우기 (G)`; }
     const p = clampPos(S.songs, S.pos), g = pagesOf(S.songs[p.song])[p.page]; sNow.textContent = g ? `지금 ${[titleOf(S.songs[p.song]), g.label].filter(Boolean).join(', ')}` : '';
   }
@@ -654,11 +656,12 @@ function leader() {
   body.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) move(dx < 0 ? 1 : -1); }, { passive: true });
 
   /* 공유 */
-  let kind = 'sing', bkey = '';
+  let kind = 'sing';
+  async function cueKey() { if (!S.bkey) { const q = await fetch(`/api/rooms/${S.code}/board`, { method: 'POST', headers: auth }); if (!q.ok) throw 0; S.bkey = (await q.json()).key; keep(); } return S.bkey; }
   async function share() {
-    if (kind === 'cue' && !bkey) try { const q = await fetch(`/api/rooms/${S.code}/board`, { method: 'POST', headers: auth }); if (!q.ok) throw 0; bkey = (await q.json()).key; } catch { kind = 'sing'; toast('인도자 QR을 만들지 못했어요. 연결 상태를 확인해 주세요.'); }
-    const root = location.origin + '/' + S.code, url = kind === 'sing' ? root : root + '/board' + (kind === 'cue' ? '#' + bkey : ''), lead = `${location.origin}/lead#${S.code}.${S.key}`;
-    const KIND = { sing: ['싱어', '카메라로 찍으면 가사가 열려요'], play: ['연주자', '카메라로 찍으면 싱크보드가 열려요'], cue: ['인도자', '카메라로 찍으면 신호를 보낼 수 있어요'] };
+    if (kind === 'cue') try { await cueKey(); } catch { kind = 'sing'; toast('찬양 인도자 QR을 만들지 못했어요. 연결 상태를 확인해 주세요.'); }
+    const root = location.origin + '/' + S.code, url = kind === 'sing' ? root : root + '/board' + (kind === 'cue' ? '#' + S.bkey : ''), lead = `${location.origin}/lead#${S.code}.${S.key}`;
+    const KIND = { sing: ['싱어', '카메라로 찍으면 가사가 열려요'], play: ['연주자', '카메라로 찍으면 싱크보드가 열려요'], cue: ['찬양 인도자', '카메라로 찍으면 신호를 보낼 수 있어요'] };
     const copy = (t, m) => navigator.clipboard ? navigator.clipboard.writeText(t).then(() => toast(m)).catch(() => toast('복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.')) : toast('복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.');
     const pinBox = h('div', {}, h('p', {}, `PC에서 ${location.host}에 들어가 연결 번호를 입력하세요. 휴대폰과 PC 어느 쪽에서나 넘길 수 있습니다.`), h('button', { onclick: async e => {
       const b = e.currentTarget; b.disabled = true;
@@ -666,12 +669,12 @@ function leader() {
       catch { b.disabled = false; dlg.close(); toast('번호를 받지 못했어요. 연결 상태를 확인해 주세요.'); }
     } }, 'PC 연결 번호 받기'));
     dlg.replaceChildren(h('div', { className: 'share' }, h('div', { className: 'tabs' }, Object.entries(KIND).map(([k, v]) => h('button', { 'aria-pressed': k === kind, onclick: () => { kind = k; share(); } }, v[0]))), h('h2', {}, KIND[kind][1]), qrSvg(url),
-      h('div', { className: 'board', 'aria-label': '방 번호 ' + S.code }, [...S.code].map(c => h('b', {}, c))), h('div', { className: 'url' }, kind === 'cue' ? '인도자에게만 보여 주세요. 이 QR로 들어온 사람은 신호를 보낼 수 있습니다.' : url),
+      h('div', { className: 'board', 'aria-label': '방 번호 ' + S.code }, [...S.code].map(c => h('b', {}, c))), h('div', { className: 'url' }, kind === 'cue' ? '찬양 인도자에게만 보여 주세요. 이 QR로 들어온 사람은 신호를 보낼 수 있습니다.' : url),
       h('div', { className: 'btns' }, h('button', { className: 'rose', onclick: () => { dlg.close(); copy(url, `${KIND[kind][0]}용 링크를 복사했어요.`); } }, `${KIND[kind][0]}용 링크 복사`),
         h('button', { className: 'bare', onclick: () => dlg.close() }, '닫기')),
       h('details', {}, h('summary', {}, 'PC에서 넘기기'), pinBox),
       h('details', {}, h('summary', {}, '빔프로젝터에 띄우기'), h('p', {}, '프로젝터가 연결된 PC에서 아래 주소를 열면 가사와 배경만 나옵니다.'), h('p', { className: 'url' }, root + '/screen'), h('button', { onclick: () => { dlg.close(); copy(root + '/screen', '스크린 주소를 복사했어요.'); } }, '스크린 주소 복사')),
-      h('details', {}, h('summary', {}, '다른 팀장에게 권한 주기'), h('p', {}, '이 링크를 가진 사람은 가사를 넘기고 고칠 수 있어요. 함께 진행할 사람에게만 보내세요.'), h('button', { onclick: () => { dlg.close(); copy(lead, '팀장용 링크를 복사했어요.'); } }, '팀장용 링크 복사'))));
+      h('details', {}, h('summary', {}, '다른 사람에게 자막 맡기기'), h('p', {}, '이 링크를 가진 사람은 가사를 넘기고 고칠 수 있어요. 함께 진행할 사람에게만 보내세요.'), h('button', { onclick: () => { dlg.close(); copy(lead, '자막용 링크를 복사했어요.'); } }, '자막용 링크 복사'))));
     if (!dlg.open) dlg.showModal();
   }
 
@@ -686,7 +689,7 @@ function leader() {
     wait: () => { needLib = true; if (S.songs.length || S.rev) { wantSongs = true; push(); } },
     lib: d => { if (d.by !== me) takeLib(d.songs); },
     state: d => {
-      if (!d.by || needLib) { needLib = false; syncLib(); }
+      if (!d.by || needLib) { needLib = false; syncLib(); cueKey().catch(() => {}); }
       if (d.by === me) return;
       // 새로 연결됐을 때는 더 나중에 고친 쪽을 따른다 (오래된 기기가 새 목록을 덮지 않게)
       if (!d.by && (S.rev || 0) > (d.rev || 0)) { wantSongs = true; return push(); }
