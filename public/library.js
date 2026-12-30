@@ -18,7 +18,7 @@
     if (!s || !/^[\w-]{4,40}$/.test(s.id || '')) return null;
     if (s.deleted) return { id: s.id, updated: num(s.updated), deleted: true };
     if (s.kind === 'set') return { id: s.id, kind: 'set', title: txt(s.title, 60), songs: (Array.isArray(s.songs) ? s.songs : []).slice(0, 80).map(x => clean({ ...x, kind: '', id: x?.id })).filter(x => x && !x.deleted), look: cleanLook(s.look), updated: num(s.updated) };
-    return { id: s.id, title: txt(s.title, 120), key: txt(s.key, 20), lyrics: txt(s.lyrics, 20000), lines: Number.isInteger(s.lines) && s.lines >= 0 && s.lines <= 8 ? s.lines : 0, size: Number.isFinite(s.size) && s.size >= 40 && s.size <= 160 ? s.size : 0, font: fontKey(s.font), color: hex(s.color), sub: txt(s.sub, 120), bg: txt(s.bg, 40), pl: cleanPl(s.pl), tags: cleanTags(s.tags), updated: num(s.updated), used: num(s.used) };
+    return { id: s.id, title: txt(s.title, 120), key: txt(s.key, 20), lyrics: txt(s.lyrics, 20000), lines: Number.isInteger(s.lines) && s.lines >= 0 && s.lines <= 8 ? s.lines : 0, size: Number.isFinite(s.size) && s.size >= 40 && s.size <= 160 ? s.size : 0, font: fontKey(s.font), color: hex(s.color), sub: txt(s.sub, 120), bg: txt(s.bg, 40), pl: cleanPl(s.pl), tags: cleanTags(s.tags), ...(s.skip === true && { skip: true }), ...(Number.isInteger(s.start) && s.start > 0 && s.start < 1e4 && { start: s.start }), updated: num(s.updated), used: num(s.used) };
   }
   const hex = v => /^#[0-9a-f]{6}$/i.test(v) ? v : '', fontKey = v => /^(-|[a-z]{2,20})$/.test(v) ? v : '';
   const cleanType = t => ({ font: fontKey(t?.font), size: t?.size >= 40 && t.size <= 200 ? t.size : 100, ssize: t?.ssize >= 40 && t.ssize <= 250 ? t.ssize : 100, color: hex(t?.color), pos: /^[tmb][lcr]$/.test(t?.pos) ? t.pos : 'mc' });

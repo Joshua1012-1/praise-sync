@@ -114,9 +114,12 @@ function pagesOf(s) {
   if (!cache.has(k)) { if (cache.size > 300) cache.clear(); cache.set(k, splitLyrics(s.lyrics, n, RULE.join, s.pl, s.tags)); }
   return cache.get(k);
 }
+// 곡마다 다르게: 제목 화면을 띄울지(skip), 어디서 시작할지(start: 가사의 몇째 줄). 앞 곡에서 이어 부를 때 쓴다
+const introOn = s => RULE.intro && !!s && !s.skip;
+const startPage = s => { if (!s?.start) return 0; let i = 0; pagesOf(s).forEach((g, k) => { if (g.lines.length && g.at <= s.start) i = k; }); return i; };
 const clampPos = (songs, p) => {
-  const song = Math.max(0, Math.min(p.song, songs.length - 1));
-  return { song, page: Math.max(0, Math.min(p.page, pagesOf(songs[song]).length - 1)), blank: !!p.blank, black: !!p.black, title: !!p.title && RULE.intro && !!songs[song], wait: !!p.wait };
+  const song = Math.max(0, Math.min(p.song, songs.length - 1)), s = songs[song];
+  return { song, page: p.title ? startPage(s) : Math.max(0, Math.min(p.page, pagesOf(s).length - 1)), blank: !!p.blank, black: !!p.black, title: !!p.title && introOn(s), wait: !!p.wait };
 };
 const startOf = song => ({ song, page: 0, blank: false, title: true }); // 곡의 맨 처음: 제목 화면 (꾸미기에서 끄면 첫 가사)
 /* ---------- 글씨체 ---------- */
@@ -166,9 +169,10 @@ const titleOf = s => s?.title || '제목 없는 곡';
 function step(songs, p, d) {
   let { song, page, title, wait } = clampPos(songs, p);
   if (wait) return d > 0 ? { ...p, wait: false, blank: false, black: false } : null; // 예배 전 화면 다음은 그 뒤에 준비된 화면
-  if (title && d > 0 && pagesOf(songs[song]).length) return { song, page: 0, blank: false };
-  if (!title && !page && d < 0 && RULE.intro && songs[song]) return startOf(song);
-  page += title ? d * 1e4 : d;
+  if (title && d > 0 && pagesOf(songs[song]).length) return { song, page, blank: false };
+  const top = d < 0 && !title && page === startPage(songs[song]); // 시작한 곳에서 뒤로 가면 제목 화면, 제목이 없으면 앞 곡
+  if (top && introOn(songs[song])) return startOf(song);
+  page += title || top ? d * 1e4 : d;
   if (page >= 0 && page < pagesOf(songs[song]).length) return { song, page, blank: false };
   for (song += d; song >= 0 && song < songs.length; song += d) {
     const n = pagesOf(songs[song]).length;
@@ -302,11 +306,11 @@ function home() {
 const linesOf = (n, i) => { const g = n[i]; return !g ? [] : g.lines.length ? g.lines.map((t, k) => [t, !k && (!i || n[i - 1].label !== g.label) && g.label || '']) : g.label ? [[g.label, '']] : []; };
 // 싱어 화면에 흐리게 미리 보여 줄 앞뒤 두 줄. 곡이 끝나면 다음 곡 제목이 나온다
 function around(songs, pos) {
-  const p = clampPos(songs, pos), n = pagesOf(songs[p.song]), before = [], after = [];
+  const p = clampPos(songs, pos), n = pagesOf(songs[p.song]), before = [], after = [], s0 = startPage(songs[p.song]), low = p.page >= s0 ? s0 : 0;
   if (p.wait) return { before, after: songs[p.song] ? [['다음 곡: ' + titleOf(songs[p.song]).replace(/\s*\n\s*/g, ' ')]] : after };
-  if (!p.title) for (let i = p.page - 1; i >= 0 && before.length < 2; i--) before.unshift(...linesOf(n, i));
-  for (let i = p.title ? 0 : p.page + 1; i < n.length && after.length < 2; i++) after.push(...linesOf(n, i));
-  if (after.length < 2) { const q = songs.slice(p.song + 1).find(s => pagesOf(s).length); if (q) after.push(['다음 곡: ' + titleOf(q).replace(/\s*\n\s*/g, ' ') + (q.key ? ` (${q.key})` : '')]); }
+  if (!p.title) for (let i = p.page - 1; i >= low && before.length < 2; i--) before.unshift(...linesOf(n, i));
+  for (let i = p.title ? p.page : p.page + 1; i < n.length && after.length < 2; i++) after.push(...linesOf(n, i));
+  if (after.length < 2) { const q = songs.slice(p.song + 1).find(s => pagesOf(s).length); if (q) after.push(['다음 곡: ' + titleOf(q).replace(/\s*\n\s*/g, ' ') + (q.key ? ` (${q.key})` : '')], ...(introOn(q) ? [] : linesOf(pagesOf(q), startPage(q)))); }
   return { before: before.slice(-2), after: after.slice(0, 2) };
 }
 function viewer(code, screen) {
@@ -733,11 +737,11 @@ function leader() {
   }
   // 꾸미기 되돌리기: 바꾸기 직전 모습을 30번까지 기억한다
   const past = []; let lastTag = '', lastAt = 0;
-  const undoBtn = h('button', { className: 'main', disabled: true, onclick: () => { const v = past.pop(); if (!v) return; lastTag = ''; const { songs, ...look } = JSON.parse(v); Object.assign(S.look, look); for (const s of S.songs) if (s.id in songs) { [s.bg, s.size, s.font, s.color] = songs[s.id]; twins(s); } changed(); drawBg(); undoBtn.disabled = !past.length; } }, '되돌리기');
+  const undoBtn = h('button', { className: 'main', disabled: true, onclick: () => { const v = past.pop(); if (!v) return; lastTag = ''; const { songs, ...look } = JSON.parse(v); Object.assign(S.look, look); for (const s of S.songs) if (s.id in songs) { [s.bg, s.size, s.font, s.color, s.skip, s.start] = songs[s.id]; twins(s); } changed(); drawBg(); undoBtn.disabled = !past.length; } }, '되돌리기');
   function mark(tag) {
     const now = Date.now(), same = tag && tag === lastTag && now - lastAt < 1200; lastTag = tag || ''; lastAt = now; if (same) return; // 막대를 한 번 끄는 동안은 한 번으로 센다
     const look = Object.fromEntries(['size', 'lh', 'ls', 'pos', 'dim', 'font', 'bg', 'theme', 'noTitle', 'noIntro', 'trans', 'color', 'tt', 'wait'].map(k => [k, S.look[k]]));
-    past.push(JSON.stringify({ ...look, songs: Object.fromEntries(S.songs.map(s => [s.id, [s.bg || '', s.size || 0, s.font || '', s.color || '']])) })); if (past.length > 30) past.shift(); undoBtn.disabled = false;
+    past.push(JSON.stringify({ ...look, songs: Object.fromEntries(S.songs.map(s => [s.id, [s.bg || '', s.size || 0, s.font || '', s.color || '', !!s.skip, s.start || 0]])) })); if (past.length > 30) past.shift(); undoBtn.disabled = false;
   }
   const MAC = /Mac/.test(navigator.platform) && !navigator.maxTouchPoints; let camHelp = false, CHROMY = /Chrome|Edg|Firefox/.test(navigator.userAgent);
   let onCam = () => {}; addEventListener('praise-cam', () => { if (tab === 'bg') onCam(); });
@@ -815,6 +819,7 @@ function leader() {
           h('div', { className: 'texts' }, area('ttitle', '제목', 120, song.title, '곡 제목', setSong('title')), area('tsub', '소제목', 120, song.sub || '', '예: 시편 23편', setSong('sub'))),
           h('div', { className: 'dials' }, typeDial('size', '제목 크기', 200), typeDial('ssize', '소제목 크기', 250)),
           h('div', { className: 'place' }, spots, h('div', { className: 'backs' }, undoBtn)),
+          h('div', { className: 'flow' }, h('label', { className: 'chk' }, h('input', { type: 'checkbox', id: 'skip', checked: !song.skip, disabled: S.look.noIntro, onchange: e => setSkip(song, !e.target.checked, drawBg) }), S.look.noIntro ? '모든 곡의 제목 화면이 꺼져 있음' : '이 곡 제목 화면 띄우기'), startPick(song, drawBg)),
           h('p', { className: 'mute' }, '제목과 소제목은 이 곡에만, 크기와 위치는 모든 제목 화면에 적용됩니다.')] : [
         h('label', { className: 'pickone' }, '꾸밀 곡', h('select', { id: 'scope', onchange: e => { scope = e.target.value; drawBg(); } }, h('option', { value: 'all', selected: scope === 'all' }, '모든 곡'), S.songs.map(s => h('option', { value: s.id, selected: scope === s.id }, [titleOf(s), s.size ? `${s.size}%` : '', s.font ? fontOf(s.font)[0] : '', s.bg ? '배경 따로' : ''].filter(Boolean).join(', '))))),
         song && h('p', { className: 'mute' }, '글자 크기, 글씨체, 배경은 이 곡에만 적용됩니다.'),
@@ -848,6 +853,16 @@ function leader() {
     fn(); useLook(S.look); const p = pagesOf(s); let n = 0, i = 0;
     while (i < p.length - 1 && n + (p[i].lines.length || .001) <= before + 1e-6) n += p[i++].lines.length || .001;
     S.pos = { ...S.pos, page: i }; changed();
+  }
+  // 제목 끄기, 시작할 곳. 오늘 목록의 이 순서에만 적용한다 (보관함의 곡은 그대로)
+  const startPick = (s, done) => {
+    const seen = {}, ps = partsOf(s).filter(q => pagesOf(s)[q.from].lines.length), now = startPage(s); if (ps.length < 2) return null;
+    return h('select', { className: 'from', 'aria-label': `${titleOf(s)} 시작할 곳`, onchange: e => { e.target.blur(); mark(); s.start = +e.target.value; changed(); done(); } }, ps.map((q, k) => { const l = q.label || `${q.from + 1}페이지`, n = seen[l] = (seen[l] || 0) + 1; return h('option', { value: k ? pagesOf(s)[q.from].at : 0, selected: k ? now >= q.from && now <= q.to : now <= q.to }, k ? `${l}${n > 1 ? ` (${n}번째)` : ''}부터` : '처음부터'); }));
+  };
+  const setSkip = (s, v, done) => { mark(); s.skip = v; changed(); done(); };
+  function titleRow(s, i, next) {
+    const on = introOn(s), pg = h('button', { className: 'pg' + (on ? '' : ' off'), onclick: () => go(startOf(i)) }, h('i', {}, h('span', {}, next ? '' : '0')), h('div', {}, titleOf(s), !on && h('small', {}, '제목 없이 가사부터')));
+    return { pg, el: h('section', { className: 'part titled' + (next ? ' next' : ''), 'aria-label': next ? '다음 곡' : '제목 화면' }, h('h3', {}, next ? '다음 곡' : '제목'), h('div', { className: 'set one' }, pg, startPick(s, drawLive), RULE.intro && h('button', { className: 'tgl', 'aria-label': `${titleOf(s)} ${s.skip ? '제목 켜기' : '제목 끄기'}`, onclick: e => { e.currentTarget.blur(); setSkip(s, !s.skip, drawLive); } }, s.skip ? '제목 켜기' : '제목 끄기'))) };
   }
   // 순서를 바꾸거나 지워도 지금 부르는 곡은 그대로 유지
   function rearrange(fn) {
@@ -885,7 +900,7 @@ function leader() {
     for (const id of x.look.imgs || []) if (await pics.get(id) || S.look.imgs.includes(id)) imgs.push(id);
     S.songs = x.songs.map(v => {
       const now = lib.get(v.id), src = now && !now.deleted && now.updated > x.updated ? now : v; // 저장한 뒤 가사를 고쳤다면 고친 가사로
-      return { ...Object.fromEntries(FIELDS.map(k => [k, src[k]])), bg: BG.isImg(v.bg) && !imgs.includes(v.bg) ? '' : v.bg, id: uid(), lib: now?.deleted ? uid() : v.id };
+      return { ...Object.fromEntries(FIELDS.map(k => [k, src[k]])), bg: BG.isImg(v.bg) && !imgs.includes(v.bg) ? '' : v.bg, id: uid(), lib: now?.deleted ? uid() : v.id, skip: !!v.skip, start: v.start || 0 };
     });
     S.look = { ...NOLOOK, ...x.look, cues: S.look.cues, name: x.title, imgs, bg: BG.isImg(x.look.bg) && !imgs.includes(x.look.bg) ? '' : x.look.bg || '' }; S.look.wait = { ...NOLOOK.wait, ...x.look.wait }; if (BG.isImg(S.look.wait.bg) && !imgs.includes(S.look.wait.bg)) S.look.wait.bg = ''; S.pos = startOf(0); sel = 0; past.length = 0; undoBtn.disabled = true;
     useLook(S.look); changed(); libDlg.close(); show(tab);
@@ -1068,14 +1083,14 @@ function leader() {
     const flat = matchMedia('(orientation:landscape) and (max-height:500px)').matches, home = flat ? V.right : V.left; if (V.cams.parentNode !== home) flat ? home.prepend(V.cams, V.chips) : home.append(V.chips, V.cams);
     const cs = JSON.stringify(S.songs.map(x => [x.title, x.key]));
     if (cs !== chipSig) { chipSig = cs; V.chips.replaceChildren(...S.songs.map((x, i) => h('button', { onclick: () => go(startOf(i)) }, `${i + 1}번 ${titleOf(x)}`, x.key && h('small', {}, ` ${x.key}`)))); }
-    const iref = RULE.intro + titleOf(s);
+    const ni = S.songs.findIndex((x, i) => i > p.song && pagesOf(x).length), nx = S.songs[ni], iref = JSON.stringify([RULE.intro, titleOf(s), s.skip, s.start, ni, nx && [titleOf(nx), nx.skip, nx.start, nx.lyrics, nx.tags, nx.pl, nx.lines, RULE.lines, RULE.join]]);
     if (pages !== pageRef || pageSong !== p.song || introRef !== iref) { introRef = iref;
       pageRef = pages; if (pageSong !== p.song) V.pages.scrollTop = 0; pageSong = p.song;
       // 1절, 후렴처럼 같은 구간의 페이지를 한 묶음으로 묶는다
       cards = pages.map((g, i) => h('button', { className: 'pg', onclick: () => go({ song: S.pos.song, page: i, blank: false }) }, h('i', {}, h('span', {}, String(i + 1))), ...g.lines.map(l => h('div', {}, l))));
       groups = partsOf(s).map(q => h('section', { className: 'part' + (q.label ? '' : ' plain'), 'aria-label': q.label || '가사' }, q.label && h('h3', {}, q.label), h('div', { className: 'set' }, cards.slice(q.from, q.to + 1))));
-      first = RULE.intro ? h('button', { className: 'pg', onclick: () => go(startOf(S.pos.song)) }, h('i', {}, h('span', {}, '0')), h('div', {}, titleOf(s))) : null;
-      if (first) groups.unshift(h('section', { className: 'part', 'aria-label': '제목 화면' }, h('h3', {}, '제목'), h('div', { className: 'set one' }, first)));
+      first = null; if (RULE.intro) { const t = titleRow(s, p.song); first = t.pg; groups.unshift(t.el); }
+      if (nx) groups.push(titleRow(nx, ni, true).el); // 다음 곡을 어떻게 시작할지 지금 곡을 부르는 동안 미리 정한다
       V.pages.replaceChildren(...groups);
     }
     point([...V.chips.children], p.song); const cur = p.title ? first : cards[p.page], lit = p.blank || p.wait ? null : cur; for (const c of [first, ...cards]) c?.setAttribute('aria-current', c === lit); for (const x of groups) x.classList.toggle('on', !!lit && x.contains(lit));
@@ -1094,10 +1109,10 @@ const key = t => PC ? ` (${t})` : '';
   const before = () => go({ ...S.pos, wait: !S.pos.wait, black: false }), hideLyric = () => go({ ...S.pos, blank: S.pos.wait || !S.pos.blank, wait: false }), dark = () => go({ ...S.pos, black: !S.pos.black });
   // 숫자를 누르고 엔터를 쳐야 그 페이지로 간다. 엔터 전까지는 자막 화면에만 번호가 보인다. Esc는 취소, 백스페이스는 한 자리 지우기
   let numBuf = '';
-  function setNum(v) { numBuf = v.slice(0, 3); numBuf ? V.now.el.setAttribute('data-num', (+numBuf ? numBuf + '페이지로' : RULE.intro ? '제목 화면으로' : '0페이지로') + '? Enter') : V.now.el.removeAttribute('data-num'); }
+  function setNum(v) { numBuf = v.slice(0, 3); numBuf ? V.now.el.setAttribute('data-num', (+numBuf ? numBuf + '페이지로' : introOn(S.songs[S.pos.song]) ? '제목 화면으로' : '0페이지로') + '? Enter') : V.now.el.removeAttribute('data-num'); }
   // 번호로 이동한 뒤 1초 동안은 엔터를 또 눌러도 무시한다 (두 번 눌러 한 장 더 넘어가는 실수 방지)
   let numAt = 0; const enter = () => { if (Date.now() - numAt > 1000) move(1); };
-  function fireNum() { numAt = Date.now(); const v = +numBuf, n = pagesOf(S.songs[S.pos.song]).length; setNum(''); if (!v && RULE.intro) go(startOf(S.pos.song)); else if (v >= 1 && v <= n) go({ song: S.pos.song, page: v - 1, blank: false }); else toast(`${v}페이지는 없어요. 이 곡은 ${n}페이지까지입니다.`); }
+  function fireNum() { numAt = Date.now(); const v = +numBuf, n = pagesOf(S.songs[S.pos.song]).length; setNum(''); if (!v && introOn(S.songs[S.pos.song])) go(startOf(S.pos.song)); else if (v >= 1 && v <= n) go({ song: S.pos.song, page: v - 1, blank: false }); else toast(`${v}페이지는 없어요. 이 곡은 ${n}페이지까지입니다.`); }
   // 숫자와 관련된 키면 처리하고 true
   function numKey(k) {
     if (/^\d$/.test(k)) { setNum(numBuf + k); return true; }

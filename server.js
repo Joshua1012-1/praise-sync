@@ -40,7 +40,7 @@ const hex = v => /^#[0-9a-f]{6}$/i.test(v) ? v : '', spot = v => /^[tmb][lcr]$/.
 const cleanType = t => ({ font: fontKey(t?.font), size: between(t?.size, 40, 200, 100), ssize: between(t?.ssize, 40, 250, 100), color: hex(t?.color), pos: spot(t?.pos) });
 const cleanSongs = a => a.slice(0, 80).map(s => ({
   id: str(s?.id, 40), title: str(s?.title, 120), key: str(s?.key, 20), bg: str(s?.bg, 40), lib: str(s?.lib, 40), pl: cleanPl(s?.pl), tags: cleanTags(s?.tags),
-  lines: Math.min(8, int(s?.lines)), size: s?.size ? between(s.size, 40, 160, 0) : 0, font: fontKey(s?.font), color: hex(s?.color), sub: str(s?.sub, 120), lyrics: str(s?.lyrics, 20000)
+  lines: Math.min(8, int(s?.lines)), size: s?.size ? between(s.size, 40, 160, 0) : 0, font: fontKey(s?.font), color: hex(s?.color), sub: str(s?.sub, 120), lyrics: str(s?.lyrics, 20000), skip: !!s?.skip, start: Math.min(9999, int(s?.start)) // skip: 이 곡은 제목 화면 없이, start: 시작할 줄
 }));
 const same = (a, b) => {
   const x = crypto.createHash('sha256').update(a).digest(), y = crypto.createHash('sha256').update(b).digest();
