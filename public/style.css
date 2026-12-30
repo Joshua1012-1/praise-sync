@@ -361,9 +361,9 @@ body{--foot:0px!important}
 
 /* 제목 화면과 예배 전 화면 */
 .fit>.cover{display:block;container-type:size;letter-spacing:0}
-.cover>div{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqh;text-align:center;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;line-height:1.25}
-.cover b{font-weight:inherit;font-size:min(max(calc(86cqw/var(--n)),7cqw),13cqw,30cqh)}.cover small{font-size:min(4.6cqw,10cqh);opacity:.92}
-.view:not(.screen) .cover b{font-size:min(max(calc(86cqw/var(--n)),9cqw),17cqw,30cqh)}.view:not(.screen) .cover small{font-size:min(6cqw,8cqh)}
+.cover>div{width:100%;height:100%;display:flex;flex-direction:column;align-items:var(--ch,center);justify-content:var(--cv,center);gap:3cqh;text-align:var(--ca,center);white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;line-height:1.25}
+.cover b{font-weight:inherit;font-size:calc(min(max(calc(86cqw/var(--n)),7cqw),13cqw,30cqh)*var(--k,1))}.cover small{font-size:calc(min(4.6cqw,10cqh)*var(--ks,1));opacity:.92}
+.view:not(.screen) .cover b{font-size:min(max(calc(86cqw/var(--n)),9cqw),17cqw,30cqh)}.view:not(.screen) .cover small{font-size:min(6cqw,8cqh)}.view:not(.screen) .cover>div{align-items:center;justify-content:center;text-align:center}
 .stage.whole,.view.whole{background:#000}.stage.whole .pic,.view.whole .pic{object-fit:contain}
 .seg.two{margin:0;flex-wrap:nowrap}.seg.two button{flex:1}
 .part .set.one{grid-template-columns:minmax(0,1fr)}.part .set.one .pg{min-height:44px;font-weight:700}
@@ -473,3 +473,9 @@ body{--foot:0px!important}
 .pad .keys button.sent,.pad .keys.main button.sent:first-child{background:var(--cue);color:#0c0c0c;border-color:var(--cue);outline:0}
 .pad:not(.editing) form{flex:none}.pad:not(.editing) form button,.pad:not(.editing) form input{min-height:46px;font-size:16px}.pad:not(.editing) form button{padding:0 12px}.pad:not(.editing) form .editbtn{margin:0;width:auto;background:transparent;color:#fff}
 .ghost{pointer-events:none}
+
+/* 글자 색 */
+.stage .fit,.stage .stitle{color:var(--tc,#fff)}.stage.darkink .fit,.stage.darkink .stitle{text-shadow:0 0 .14em #fffc,0 0 .35em #fff9}
+.inks{display:flex;flex-wrap:wrap;gap:8px}.inks button,.inks label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--edge2);border-radius:6px;font-size:15px;font-weight:600;background:var(--paper);cursor:pointer}.inks i{width:20px;height:20px;border-radius:50%;border:1px solid #0004}.inks [aria-pressed=true],.inks label.on{background:var(--violet);color:#fff}.inks input{width:30px;height:28px;min-height:0;padding:0;margin:0;border:0;background:none}
+.texts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.texts textarea{min-height:0;height:58px;resize:none;margin:0;padding:6px 10px;font-size:15px;line-height:1.4}.texts label{font-size:14px}
+.seg.two button{padding-inline:6px}

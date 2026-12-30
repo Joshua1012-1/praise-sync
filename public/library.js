@@ -18,13 +18,15 @@
     if (!s || !/^[\w-]{4,40}$/.test(s.id || '')) return null;
     if (s.deleted) return { id: s.id, updated: num(s.updated), deleted: true };
     if (s.kind === 'set') return { id: s.id, kind: 'set', title: txt(s.title, 60), songs: (Array.isArray(s.songs) ? s.songs : []).slice(0, 80).map(x => clean({ ...x, kind: '', id: x?.id })).filter(x => x && !x.deleted), look: cleanLook(s.look), updated: num(s.updated) };
-    return { id: s.id, title: txt(s.title, 120), key: txt(s.key, 20), lyrics: txt(s.lyrics, 20000), lines: Number.isInteger(s.lines) && s.lines >= 0 && s.lines <= 8 ? s.lines : 0, size: Number.isFinite(s.size) && s.size >= 40 && s.size <= 160 ? s.size : 0, font: /^(-|[a-z]{2,20})$/.test(s.font) ? s.font : '', bg: txt(s.bg, 40), pl: cleanPl(s.pl), tags: cleanTags(s.tags), updated: num(s.updated), used: num(s.used) };
+    return { id: s.id, title: txt(s.title, 120), key: txt(s.key, 20), lyrics: txt(s.lyrics, 20000), lines: Number.isInteger(s.lines) && s.lines >= 0 && s.lines <= 8 ? s.lines : 0, size: Number.isFinite(s.size) && s.size >= 40 && s.size <= 160 ? s.size : 0, font: fontKey(s.font), color: hex(s.color), sub: txt(s.sub, 120), bg: txt(s.bg, 40), pl: cleanPl(s.pl), tags: cleanTags(s.tags), updated: num(s.updated), used: num(s.used) };
   }
+  const hex = v => /^#[0-9a-f]{6}$/i.test(v) ? v : '', fontKey = v => /^(-|[a-z]{2,20})$/.test(v) ? v : '';
+  const cleanType = t => ({ font: fontKey(t?.font), size: t?.size >= 40 && t.size <= 200 ? t.size : 100, ssize: t?.ssize >= 40 && t.ssize <= 250 ? t.ssize : 100, color: hex(t?.color), pos: /^[tmb][lcr]$/.test(t?.pos) ? t.pos : 'mc' });
   // 리스트에 함께 저장하는 자막 설정
   function cleanLook(l) {
     const o = {}; for (const k of ['name', 'theme', 'font', 'bg', 'pos']) o[k] = txt(l?.[k], 40);
     for (const k of ['lines', 'size', 'lh', 'ls', 'dim', 'airDim', 'trans']) if (Number.isFinite(l?.[k])) o[k] = l[k];
-    o.join = !!l?.join; o.noTitle = !!l?.noTitle; o.noIntro = !!l?.noIntro; const w = l?.wait; if (w) o.wait = { title: txt(w.title, 60), sub: txt(w.sub, 80), bg: txt(w.bg, 40), dim: Number.isFinite(w.dim) ? w.dim : 30, only: !!w.only }; o.imgs = (Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)).slice(0, 8); return o;
+    o.join = !!l?.join; o.noTitle = !!l?.noTitle; o.noIntro = !!l?.noIntro; o.color = hex(l?.color); o.tt = cleanType(l?.tt); const w = l?.wait; if (w) o.wait = { ...cleanType(w), title: txt(w.title, 120), sub: txt(w.sub, 160), bg: txt(w.bg, 40), dim: Number.isFinite(w.dim) ? w.dim : 30, only: !!w.only }; o.imgs = (Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)).slice(0, 8); return o;
   }
   // 같은 곡은 나중에 고친 쪽을 남긴다. 바뀐 곡 목록을 돌려준다.
   function merge(map, list) {
