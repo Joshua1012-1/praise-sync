@@ -472,3 +472,4 @@ body{--foot:0px!important}
 .pad .keys button.cue,.pad .keys.main button.cue:first-child{background:#0c0c0c;color:#fff;border:2px solid #ffffff59}
 .pad .keys button.sent,.pad .keys.main button.sent:first-child{background:var(--cue);color:#0c0c0c;border-color:var(--cue);outline:0}
 .pad:not(.editing) form{flex:none}.pad:not(.editing) form button,.pad:not(.editing) form input{min-height:46px;font-size:16px}.pad:not(.editing) form button{padding:0 12px}.pad:not(.editing) form .editbtn{margin:0;width:auto;background:transparent;color:#fff}
+.ghost{pointer-events:none}

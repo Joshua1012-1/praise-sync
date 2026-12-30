@@ -29,7 +29,7 @@ const newRoom = key => ({ key, songs: [], pos: cleanPos(), look: cleanLook(), im
 const between = (v, lo, hi, d) => Number.isInteger(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanCues = c => c && Array.isArray(c.list) ? { at: Number.isSafeInteger(c.at) && c.at > 0 ? Math.min(c.at, Date.now() + 864e5) : 0, list: c.list.map(x => str(x, 40).trim()).filter(Boolean).slice(0, 40) } : null; // 찬양 인도자가 직접 만든 멘트
 const newer = (a, b) => (b?.at || 0) > (a?.at || 0) ? b : a;
-const cleanLook = l => ({ cues: cleanCues(l?.cues), lines: between(l?.lines, 1, 8, 4), join: !!l?.join, size: between(l?.size, 40, 160, 100), lh: between(l?.lh, 100, 220, 142), ls: between(l?.ls, -8, 30, 0), pos: /^[tmb][lcr]$/.test(l?.pos) ? l.pos : 'mc', name: str(l?.name, 40), theme: str(l?.theme, 20), noTitle: !!l?.noTitle, noIntro: !!l?.noIntro, airDim: between(l?.airDim, 0, 80, 25), wait: { title: str(l?.wait?.title, 60), sub: str(l?.wait?.sub, 80), bg: str(l?.wait?.bg, 40), dim: between(l?.wait?.dim, 0, 80, 30), only: !!l?.wait?.only }, bg: str(l?.bg, 40), font: str(l?.font, 20), dim: Math.min(80, int(l?.dim)), imgs: [...new Set((Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)))].slice(0, MAX_IMGS) });
+const cleanLook = l => ({ cues: cleanCues(l?.cues), lines: between(l?.lines, 1, 8, 4), join: !!l?.join, size: between(l?.size, 40, 160, 100), lh: between(l?.lh, 100, 220, 142), ls: between(l?.ls, -8, 30, 0), pos: /^[tmb][lcr]$/.test(l?.pos) ? l.pos : 'mc', name: str(l?.name, 40), theme: str(l?.theme, 20), noTitle: !!l?.noTitle, noIntro: !!l?.noIntro, airDim: between(l?.airDim, 0, 80, 25), trans: between(l?.trans, 0, 3000, 900), wait: { title: str(l?.wait?.title, 60), sub: str(l?.wait?.sub, 80), bg: str(l?.wait?.bg, 40), dim: between(l?.wait?.dim, 0, 80, 30), only: !!l?.wait?.only }, bg: str(l?.bg, 40), font: str(l?.font, 20), dim: Math.min(80, int(l?.dim)), imgs: [...new Set((Array.isArray(l?.imgs) ? l.imgs : []).filter(i => /^[0-9a-f]{16}$/.test(i)))].slice(0, MAX_IMGS) });
 // 파일 이름이 아니라 실제 내용으로 그림인지 확인한다
 const imgType = b => b.length < 12 ? null : /^GIF8[79]a/.test(b.toString('latin1', 0, 6)) ? 'image/gif' : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : b.toString('latin1', 1, 4) === 'PNG' && b[0] === 0x89 ? 'image/png' : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null;
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
@@ -37,7 +37,7 @@ const int = v => Number.isInteger(v) && v >= 0 && v < 10000 ? v : 0;
 const cleanPos = p => ({ song: int(p?.song), page: int(p?.page), blank: !!p?.blank, black: !!p?.black, title: !!p?.title, wait: !!p?.wait, air: /^(cam|p:[0-9a-f]{12})$/.test(p?.air) ? p.air : '', cut: !!p?.cut }); // air: 지금 배경으로 나가는 카메라
 const cleanSongs = a => a.slice(0, 80).map(s => ({
   id: str(s?.id, 40), title: str(s?.title, 120), key: str(s?.key, 20), bg: str(s?.bg, 40), lib: str(s?.lib, 40), pl: cleanPl(s?.pl), tags: cleanTags(s?.tags),
-  lines: Math.min(8, int(s?.lines)), size: s?.size ? between(s.size, 40, 160, 0) : 0, lyrics: str(s?.lyrics, 20000)
+  lines: Math.min(8, int(s?.lines)), size: s?.size ? between(s.size, 40, 160, 0) : 0, font: /^(-|[a-z]{2,20})$/.test(s?.font) ? s.font : '', lyrics: str(s?.lyrics, 20000)
 }));
 const same = (a, b) => {
   const x = crypto.createHash('sha256').update(a).digest(), y = crypto.createHash('sha256').update(b).digest();

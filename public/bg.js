@@ -159,26 +159,28 @@
     const drop = n => { if (n.tagName === 'VIDEO') { if (n.dataset.cam) cam.drop(n); else n.srcObject = null; } n.remove(); };
     // 새 배경이 실제로 그려진 뒤에 옛 배경을 치운다. 카메라를 바꿀 때 검은 화면이 끼지 않는다
     function build(cut) {
-      const olds = [...el.querySelectorAll('.pic')]; node = null; let video = false;
+      const olds = [...el.querySelectorAll('.pic')]; node = null; let video = false; const ms = window.BG.ms; // 서서히 바뀌는 시간. 기기의 동작 줄이기 설정과 상관없이 쓴다
       if (id === 'cam') { if (useCam) { node = document.createElement('video'); node.dataset.cam = 1; video = true; } }
       else if (isPeer(id)) { node = document.createElement('video'); video = true; }
       else if (isImg(id)) { node = document.createElement('img'); node.alt = ''; node.onerror = () => { node && (node.style.visibility = 'hidden'); }; node.src = urlOf(id); } else if (P[id]) node = document.createElement('canvas');
-      if (!node) { olds.forEach(drop); return; }
+      if (!node) { if (cut || !olds.length) { olds.forEach(drop); el.hidden = true; return; } const off = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: 'forwards' }); setTimeout(() => { olds.forEach(drop); if (!id) el.hidden = true; off.cancel(); }, ms); return; }
       const me = node; let shown = false; me.className = 'pic';
-      const show = () => { if (shown) return; shown = true; me.style.opacity = ''; if (!cut) { me.classList.add('in'); me.addEventListener('animationend', () => me.classList.remove('in'), { once: true }); } setTimeout(() => olds.forEach(drop), cut ? 60 : 700); };
+      const show = () => { if (shown) return; shown = true; me.style.opacity = ''; if (!cut) me.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: 'ease-in-out' }); setTimeout(() => olds.forEach(drop), cut ? 60 : ms + 100); };
       if (video) {
         me.muted = true; me.playsInline = true; me.autoplay = true; me.style.opacity = 0; el.insertBefore(me, veil);
         if (id === 'cam') cam.add(me); else { me.srcObject = window.RTC?.stream(id.slice(2)) || null; me.play().catch(() => {}); }
         me.requestVideoFrameCallback ? me.requestVideoFrameCallback(show) : me.addEventListener('playing', show, { once: true }); setTimeout(show, 3000);
-      } else { el.insertBefore(me, veil); if (me.tagName === 'IMG' && !me.complete && cut) { me.style.opacity = 0; me.onload = show; setTimeout(show, 1500); } else show(); }
+      } else { el.insertBefore(me, veil); if (me.tagName === 'IMG' && !me.complete) { me.style.opacity = 0; me.onload = show; setTimeout(show, 1500); } else show(); }
       wake();
     }
     return { el, set(n, dim, whole, cut) {
-      n = P[n] || isImg(n) || n === 'cam' || isPeer(n) ? n : ''; el.hidden = !n; veil.style.opacity = n ? dim / 100 : 0;
-      if (n !== id) { id = n; build(cut); return; }
+      n = P[n] || isImg(n) || n === 'cam' || isPeer(n) ? n : ''; if (n) el.hidden = false; const live = x => x === 'cam' || isPeer(x);
+      // '전환: 바로'는 카메라를 바꿀 때만. 곡 배경끼리는 곡 전환 효과를 따른다
+      if (n !== id) { const c = !window.BG.ms || (cut && (live(id) || live(n))); if (n) veil.style.opacity = dim / 100; id = n; build(c); return; }
+      if (!n) return; veil.style.opacity = dim / 100;
       if (n === 'cam' && node?.paused && node.srcObject) node.play().catch(() => {}); // 다른 메뉴에 다녀오면 멈춰 있다
       if (isPeer(n) && node) { const s = window.RTC?.stream(n.slice(2)); if (s && (node.srcObject !== s || node.paused)) { node.srcObject = null; node.srcObject = s; node.play().catch(() => {}); } } wake();
     }, retry(n) { if (n === id && node?.style.visibility === 'hidden') { node.src = urlOf(id) + '?r=' + Date.now(); node.style.visibility = ''; } } };
   }
-  window.BG = { cam, presets: P, isImg, thumb, layer };
+  window.BG = { ms: 600, cam, presets: P, isImg, thumb, layer };
 })();
