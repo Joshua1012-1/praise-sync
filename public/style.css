@@ -511,7 +511,12 @@ body{--foot:0px!important}
 body:has(.view:not(.screen)) #toast,body:has(.view.clean:not(.screen)) #toast{bottom:auto;top:max(12px,var(--st))}
 body:has(.sb) #toast{bottom:auto;top:calc(max(20px,var(--st)) + 48px)}
 
-/* 싱어 화면: 지금 가사는 한가운데, 앞뒤 두 줄은 흐리게 */
-.lane{flex:1;min-height:0;overflow:hidden}.lane .fit{position:absolute}.lane .fit>div{--v:center;--h:center}.lane .fit.off>div{opacity:.4}
-.ctx{position:absolute;left:0;right:0;text-align:center;font-family:var(--lyric);font-weight:var(--lyricw);line-height:1.35;pointer-events:none}.ctx span{display:block;opacity:.55;white-space:nowrap;width:max-content;max-width:100%;margin:0 auto;overflow:hidden;text-overflow:ellipsis}
+/* 싱어 화면: 지금 가사는 한가운데, 앞뒤 두 줄은 흐리게. 화면을 꽉 채운다 */
+.view:not(.screen){padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+.lane{flex:1;min-height:0;overflow:hidden}.lane .fit{position:absolute;inset:0}.lane .fit>div{align-content:center;justify-content:center;justify-items:center;text-align:center;grid-template-columns:100%}.lane .fit.off>div{opacity:.4}
+.cur{width:100%;line-height:1.24;word-break:keep-all;overflow-wrap:normal}.cur span+span{margin-top:.14em}.cur.one span{white-space:nowrap;width:max-content;margin-inline:auto}
+.ctx{position:absolute;left:0;right:0;text-align:center;font-family:var(--lyric);font-weight:var(--lyricw);line-height:1.24;word-break:keep-all;overflow-wrap:normal;pointer-events:none}.ctx span{display:block;opacity:.55;text-wrap:balance}.ctx span+span{margin-top:.12em}
 .view.onbg .ctx span{opacity:.7}.view.onbg .ctx{text-shadow:0 0 .12em #000c,0 .03em .3em #000b}
+/* 버튼은 한 줄로 낮게 */
+.view .tools{flex-wrap:nowrap;gap:6px;padding-top:6px}.view .tools button{flex:1 1 0;max-width:120px;min-width:0;min-height:44px;height:44px;padding:0 3px;font-size:14px;line-height:1.15;word-break:keep-all}
+.nb{white-space:nowrap}

@@ -322,22 +322,34 @@ function viewer(code, screen) {
   const fade = fader(st ? [box] : [box, before, after]); let seen = null;
   const root = h('main', { className: 'view' + (screen ? ' clean screen' : '') });
   const save = () => { store.set('praise.view', pref); draw(); };
-  const size = d => { pref.scale = Math.max(.5, Math.min(2.5, +(pref.scale + d).toFixed(2))); save(); };
-  const CTX = [.55, 1.45], ctxSize = d => { const was = pref.ctx || 1; pref.ctx = Math.max(CTX[0], Math.min(CTX[1], +(was + d).toFixed(2))); if (pref.ctx === was) return toast(d > 0 ? '다음 가사는 지금 가사보다 크게 할 수 없어요.' : '더 작게 할 수 없어요.'); save(); };
+  // 크기 조절: 커질 자리가 없으면 되돌리고 어느 쪽을 줄이면 되는지 알려 준다
+  function size(k, d) {
+    const was = pref[k] || 1, old = eff; pref[k] = Math.max(.35, Math.min(2.5, +(was + d).toFixed(2))); draw(); const next = k === 'next';
+    if (d > 0 && (next ? eff.B <= old.B + .2 : eff.A <= old.A + .2 || eff.B < old.B - .2 || (eff.cut && !old.cut))) { const cap = next && old.cap; pref[k] = was; draw(); return toast(cap ? '다음 가사는 지금 가사보다 크게 할 수 없어요.' : next ? '화면이 꽉 찼어요. 가−로 지금 가사를 줄이면 더 키울 수 있어요.' : '화면이 꽉 찼어요. 다음 가−로 흐린 가사를 줄이면 더 키울 수 있어요.'); }
+    store.set('praise.view', pref);
+  }
   const theme = h('button', { onclick: () => { pref.light = !pref.light; save(); } });
   const tools = h('div', { className: 'tools', onclick: e => e.stopPropagation() },
-    h('button', { 'aria-label': '글자 작게', onclick: () => size(-.1) }, '가−'), h('button', { 'aria-label': '글자 크게', onclick: () => size(.1) }, '가+'), h('button', { 'aria-label': '다음 가사 작게', onclick: () => ctxSize(-.15) }, '다음 가−'), h('button', { 'aria-label': '다음 가사 크게', onclick: () => ctxSize(.15) }, '다음 가+'), theme, bgBtn,
+    h('button', { 'aria-label': '글자 작게', onclick: () => size('now', -.08) }, '가−'), h('button', { 'aria-label': '글자 크게', onclick: () => size('now', .08) }, '가+'), h('button', { 'aria-label': '다음 가사 작게', onclick: () => size('next', -.12) }, '다음 ', h('span', { className: 'nb' }, '가−')), h('button', { 'aria-label': '다음 가사 크게', onclick: () => size('next', .12) }, '다음 ', h('span', { className: 'nb' }, '가+')), theme, bgBtn,
     h('button', { className: 'full', onclick: goFull }, '전체 화면'));
   if (st) root.append(st.el); else root.append(bg.el, lost, h('div', { className: 'meta' }, name, num), lane, tools);
-  // 지금 가사는 늘 한가운데, 앞뒤 두 줄은 그 바로 위아래에 흐리게
-  const room = () => { const c = pref.ctx || 1, R = Math.round(Math.max(40, Math.min(96 * c, lane.clientHeight * .17 * c))); box.style.inset = `${R}px 0`; return R; };
-  function hem(R, s, c) {
-    const L = lane.getBoundingClientRect(), t = [...box.querySelectorAll(':scope>div:not(.cover)>span,.cover b,.cover small')].map(e => e.getBoundingClientRect()).filter(q => q.height), mid = L.height / 2, top = t.length ? Math.min(...t.map(q => q.top)) - L.top : mid, end = t.length ? Math.max(...t.map(q => q.bottom)) - L.top : mid;
-    const now = parseFloat(getComputedStyle(box.querySelector('.cover b') || box.firstChild || box).fontSize), k = pref.ctx || 1, size = Math.min(now * .9, now * .62 * k, (R - 12) / 2.7, 34 * k); // 앞뒤 가사는 언제나 지금 가사보다 작다
-    for (const [el, lines, up] of [[before, c.before, 1], [after, c.after, 0]]) {
-      face(el, s); el.replaceChildren(...lines.map(x => h('span', {}, x))); if (!lines.length) continue; el.style.fontSize = size + 'px'; const w = Math.max(...[...el.children].map(e => e.scrollWidth)); if (w > L.width) el.style.fontSize = Math.max(13, size * L.width / w * .98) + 'px';
-      el.style.top = up ? '' : end + 10 + 'px'; el.style.bottom = up ? L.height - top + 10 + 'px' : '';
-    }
+  // 지금 가사는 늘 한가운데, 앞뒤 두 줄은 그 바로 위아래에 흐리게. 처음에는 셋을 합쳐 화면을 꽉 채운다.
+  // 두 크기는 따로 움직인다: 하나를 키워도 다른 하나는 그대로고, 화면이 다 차면 더 키우지 않는다.
+  let eff = { A: 0, B: 0 }, laid = '';
+  function compose(cur, c, src, s) {
+    const W = lane.clientWidth, H = lane.clientHeight; if (!W || !H) return; const fid = face(box, src), k = JSON.stringify([cur, c, W, H, pref.now, pref.next, fid, fontId(s), fontEpoch]); if (k === laid && box.firstChild) return; laid = k;
+    const now = h('div', { className: 'cur' }, cur.map(([t, m]) => h('span', m === 1 ? {} : { style: `font-size:${m}em` }, t))); box.replaceChildren(h('div', {}, now));
+    const put = (el, lines) => { face(el, s); el.replaceChildren(...lines.map(x => h('span', {}, x))); }; put(before, c.before); put(after, c.after);
+    let A = 0, B = 0; const some = () => before.firstChild || after.firstChild, gap = () => some() ? B * .45 + 4 : 0;
+    const fits = (a, b) => { A = a; B = b; now.style.fontSize = a + 'px'; before.style.fontSize = after.style.fontSize = b + 'px'; return now.scrollWidth <= W + 1 && before.scrollWidth <= W + 1 && after.scrollWidth <= W + 1 && now.offsetHeight / 2 + gap() + Math.max(before.offsetHeight, after.offsetHeight) <= H / 2; };
+    let lo = 13, hi = Math.min(W / 5, H / 3); for (let i = 0; i < 9; i++) { const x = (lo + hi) / 2; fits(x, x * .62) ? lo = x : hi = x; }
+    // 줄을 나누지 않아도 크기가 비슷하면 나누지 않는 쪽이 읽기 좋다
+    now.classList.add('one'); fits(20, 12); const flat = 20 * W / Math.max(1, now.scrollWidth === now.clientWidth ? Math.max(...[...now.children].map(e => e.getBoundingClientRect().width)) : now.scrollWidth) * .985; now.classList.remove('one');
+    const base = flat < lo && flat >= lo * .8 && fits(flat, flat * .62) ? flat : lo;
+    let a = base * (pref.now || 1), b = Math.min(base * .62 * (pref.next || 1), a * .9), cut = false;
+    // 이 페이지에서 넘치면 흐린 가사부터 줄이고, 그래도 모자랄 때만 지금 가사를 줄인다
+    while (!fits(a, b)) { if (b > 13 && now.scrollWidth <= W + 1) b *= .94; else if (!cut && some()) { cut = true; if (before.children.length > 1) before.firstChild.remove(); if (after.children.length > 1) after.lastChild.remove(); } else { a *= .95; b = Math.min(b, a * .9); if (a < 10) break; } }
+    const g = gap(), top = (H - now.offsetHeight) / 2; before.style.top = ''; before.style.bottom = H - top + g + 'px'; after.style.bottom = ''; after.style.top = H - top + g + 'px'; eff = { A, B, cut, cap: b >= a * .9 - .2 };
   }
   if (screen) {
     BG.cam.main = true;
@@ -367,26 +379,25 @@ function viewer(code, screen) {
     });
   } else root.addEventListener('click', () => { if (root.classList.contains('clean')) unFull(); });
   app.replaceChildren(root);
-  const msg = t => { name.textContent = '방 번호 ' + code; num.textContent = ''; before.replaceChildren(); after.replaceChildren(); if (st) st.title.textContent = ''; box.replaceChildren(h('div', { style: `font-size:${st ? '3cqw' : '20px'};font-weight:500` }, ...t.map(x => h('span', {}, x)))); };
+  const msg = t => { name.textContent = '방 번호 ' + code; num.textContent = ''; laid = ''; before.replaceChildren(); after.replaceChildren(); if (st) st.title.textContent = ''; box.replaceChildren(h('div', { style: `font-size:${st ? '3cqw' : '20px'};font-weight:500` }, ...t.map(x => h('span', {}, x)))); };
   function draw() {
     useLook(look); const base = sceneBg(songs[clampPos(songs, pos).song], look, pos.wait), [wantBg0, dim, only0, cut] = screen ? airBg(base, pos, look) : base, wantBg = !screen && wantBg0 === 'cam' ? '' : wantBg0, show = !waiting && wantBg && (screen || !pref.nobg);
     const sk = waiting ? null : songKey(songs, pos), ms = look.trans ?? 900; BG.ms = sk !== null && seen !== null && sk !== seen ? ms : 600; if (sk !== null) seen = sk;
     const only = only0 && !!show; bg.set(show ? wantBg : '', dim, false, cut); BG.ms = 600; root.classList.toggle('whole', only && !screen); root.classList.toggle('onbg', !!show); bgBtn.hidden = !wantBg; bgBtn.textContent = pref.nobg ? '배경 켜기' : '배경 끄기'; theme.hidden = !!show;
-    root.classList.toggle('light', pref.light && !show && !screen); tint(screen ? '#000000' : pref.light && !show ? '#ffffff' : 'deep'); theme.textContent = pref.light ? '어두운 화면' : '밝은 화면';
+    root.classList.toggle('light', !!pref.light && !show && !screen); tint(screen ? '#000000' : pref.light && !show ? '#ffffff' : 'deep'); theme.textContent = pref.light ? '어두운 화면' : '밝은 화면';
     if (waiting) return msg(['자막 담당을 기다리고 있어요.', '자막 담당이 들어오면 가사가 바로 나타납니다.']);
     const fadeIn = st ? () => {} : fade.next(sk, [pos.page, pos.title, pos.blank].join(), Math.min(ms, 500)); // 싱어 화면은 가사를 늦게 보지 않게 짧게
     if (pos.wait) {
       if (st) return st.draw(songs[0], 0, look, false, pos.black, 'wait');
-      name.textContent = '예배 전'; num.textContent = ''; const R = room(); box.classList.remove('off'); drawCover(box, 'wait', null, look, only); hem(R, null, only ? { before: [], after: [] } : around(songs, pos)); return fadeIn();
+      name.textContent = '예배 전'; num.textContent = ''; box.classList.remove('off'); const [big, small] = waitText(look.wait); compose(only ? [] : [...big.split('\n').map(t => [t, 1]), ...(small ? small.split('\n').map(t => [t, .55]) : [])], only ? { before: [], after: [] } : around(songs, pos), look.wait, null); return fadeIn();
     }
     if (!songs.some(s => pagesOf(s).length)) return msg(['아직 등록된 가사가 없어요.']);
     const p = clampPos(songs, pos), s = songs[p.song], n = pagesOf(s);
     if (st) return st.draw(s, p.page, look, p.blank, p.black, modeOf(p));
     name.textContent = titleOf(s) + (s.key ? ` (${s.key})` : '');
     num.textContent = p.title ? '' : n.length ? [n[p.page].label, `${p.page + 1}/${n.length}`].filter(Boolean).join('  ') : '';
-    const R = room(); box.classList.toggle('off', !!p.blank); // 회중 화면에서 가사를 숨겨도 싱어에게는 흐리게 남긴다
-    if (p.title) drawCover(box, 'title', s, look); else fit(box, s, p.page, pref.scale);
-    hem(R, s, around(songs, p));
+    box.classList.toggle('off', !!p.blank); // 회중 화면에서 가사를 숨겨도 싱어에게는 흐리게 남긴다
+    compose(p.title ? [...titleOf(s).split('\n').map(t => [t, 1]), ...(s.sub ? s.sub.split('\n').map(t => [t, .55]) : [])] : (n[p.page]?.lines || []).map(t => [t, 1]), around(songs, p), p.title && look.tt?.font ? look.tt : s, s);
     fadeIn();
   }
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(draw, 80); });
