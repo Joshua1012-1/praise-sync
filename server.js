@@ -176,8 +176,8 @@ async function handle(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'method' });
   if (p === '/app.webmanifest') { // 화면마다 다른 홈 화면 앱: 싱어, 연주자, 찬양 인도자, 카메라, 회중 화면
     const at = (url.searchParams.get('s') || '').match(/^\/\d{5}(?:\/(screen|board|cam))?$/), k = (url.searchParams.get('k') || '').match(/^[0-9a-f]{20}$/)?.[0]; if (!at) return json(res, 404, { error: 'not found' });
-    const name = at[1] === 'cam' ? '예배 카메라' : at[1] === 'board' ? (k ? '찬양 인도자' : '싱크보드') : at[1] === 'screen' ? '회중 화면' : '싱어 가사', start = at[0] + (k ? '?k=' + k : '');
-    res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(PUB, 'manifest.webmanifest'))), id: start, start_url: start, name, short_name: name }));
+    const name = at[1] === 'cam' ? '예배 카메라' : at[1] === 'board' ? (k ? '찬양 인도자' : '싱크보드') : at[1] === 'screen' ? '회중 화면' : '싱어 가사', start = at[0] + (k ? '?k=' + k : ''), kind = at[1] === 'board' ? (k ? 'lead' : 'board') : at[1] || 'singer', icons = [['192', '192x192'], ['512', '512x512'], ['mask', '512x512', 'maskable']].map(([n, sizes, purpose]) => ({ src: `/icon-${kind}-${n}.png`, sizes, type: 'image/png', ...(purpose && { purpose }) }));
+    res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(PUB, 'manifest.webmanifest'))), id: start, start_url: start, name, short_name: name, icons }));
   }
   const file = p === '/' || p === '/lead' || /^\/\d{5}(\/(screen|board|cam))?$/.test(p) ? 'index.html' : p.slice(1);
   if (!/^[\w-]+\.(html|js|css|svg|png|webmanifest)$/.test(file)) { res.writeHead(302, { Location: '/' }); return res.end(); }

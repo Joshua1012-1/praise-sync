@@ -5,18 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#2b1d4f">
 <title>Praise Lyric</title>
-<link rel="apple-touch-icon" href="/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Praise Lyric">
-<link rel="icon" href="/icon.svg">
 <script>
 // 홈 화면에 추가할 때 지금 보는 화면이 그대로 열리게 한다. 아이폰은 페이지를 읽는 순간의 정보를 쓰므로 여기서 바로 정해야 한다.
 // 아이폰: 방 화면에는 앱 정보(manifest)를 아예 넣지 않는다 → 지금 주소가 그대로 저장된다. 다른 기기: 화면마다 다른 앱 정보를 준다.
 (function () {
   var m = location.pathname.match(/^\/\d{5}(?:\/(screen|board|cam))?$/), k = (location.hash.match(/^#([0-9a-f]{20})$/) || location.search.match(/[?&]k=([0-9a-f]{20})(?:&|$)/) || [])[1];
   var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // 화면마다 아이콘이 다르다: 싱어(분홍), 인도자(노랑), 카메라(빨강), 싱크보드(초록), 회중 화면(파랑)
+  var kind = !m ? '' : m[1] === 'board' ? (k ? 'lead' : 'board') : m[1] || 'singer';
+  [['apple-touch-icon', kind ? '/icon-' + kind + '-180.png' : '/icon-180.png'], ['icon', kind ? '/icon-' + kind + '.svg' : '/icon.svg']].forEach(function (x) { var e = document.createElement('link'); e.rel = x[0]; e.href = x[1]; document.head.appendChild(e); });
   if (m) {
     if (k && location.hash) history.replaceState(null, '', location.pathname + '?k=' + k);
     var name = m[1] === 'cam' ? '예배 카메라' : m[1] === 'board' ? (k ? '찬양 인도자' : '싱크보드') : m[1] === 'screen' ? '회중 화면' : '싱어 가사';
