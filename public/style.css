@@ -498,3 +498,7 @@ body{--foot:0px!important}
 .bggroup summary b{font-size:17px;white-space:nowrap}.bggroup summary small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bggroup.on summary small{color:var(--violet);font-weight:600}
 .peek{margin-left:auto;display:flex;gap:4px;flex:none}.peek img{width:52px;aspect-ratio:16/9;object-fit:cover;border-radius:3px;display:block}.bggroup[open] .peek{display:none}.bggroup .bgg{margin:0;padding:4px 12px 12px}
 @media(max-width:699px){.peek img{width:38px}.peek img:nth-child(n+4){display:none}}
+
+/* 인도자: 맨 위에는 제목(키)과 편집만, 나머지는 모두 버튼 */
+.sb.lead{gap:8px;padding-top:max(8px,var(--st));padding-bottom:max(10px,env(safe-area-inset-bottom))}.sb.lead header{min-height:42px;justify-content:center}.sb.lead header>div{max-width:calc(100% - 140px)}.sb.lead h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb.lead header .editbtn{position:absolute;right:0;top:50%;transform:translateY(-50%);min-height:40px;padding:0 16px;margin:0;font-size:15px}.sb.lead header .editbtn.on{background:var(--cue);color:#0c0c0c;border-color:var(--cue)}
