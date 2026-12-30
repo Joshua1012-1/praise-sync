@@ -423,7 +423,8 @@ function board(code) {
     const k = pad.querySelector('.keys'); if (!k) return; const n = k.children.length, W = k.clientWidth, H = k.clientHeight, gap = 8; if (!n || !W) return; let best = 0, cols = 2;
     for (let c = 2; c <= 7; c++) { const w = (W - gap * (c - 1)) / c, rows = Math.ceil(n / c), q = Math.min(w / 1.7, Math.max(60, (H - gap * (rows - 1)) / rows)); if (w >= 96 && q > best + 1) { best = q; cols = c; } }
     k.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`; const w = (W - gap * (cols - 1)) / cols - 20, rows = Math.ceil(n / cols), hh = Math.max(60, (H - gap * (rows - 1)) / rows) - 12;
-    for (const b of k.children) { const words = b.dataset.show.split(' '), len = t => [...t].reduce((a, c) => a + (c.charCodeAt(0) > 0x2e7f ? 1 : .6), 0), one = w / len(b.dataset.show), two = Math.min(w / Math.max(...words.map(len)), w * 1.7 / len(b.dataset.show)); b.style.fontSize = Math.max(16, Math.min(64, Math.max(Math.min(one, hh / 1.25), Math.min(two, hh / 2.5)))) * .94 + 'px'; }
+    for (const b of k.children) { const words = b.dataset.show.split(' '), len = t => [...t].reduce((a, c) => a + (c.charCodeAt(0) > 0x2e7f ? 1 : .6), 0), one = w / len(b.dataset.show), two = Math.min(w / Math.max(...words.map(len)), w * 1.7 / len(b.dataset.show)); const f1 = Math.min(64, one, hh / 1.25), f2 = Math.min(64, two, hh / 2.5), line1 = f2 < f1 * 1.6; b.style.fontSize = Math.max(16, line1 ? f1 : f2) * .94 + 'px'; b.style.whiteSpace = line1 && f1 >= 17 ? 'nowrap' : ''; // 두 줄로 나누면 훨씬 커질 때만 나눈다
+    }
   }
   if (key) new ResizeObserver(() => sizeKeys()).observe(pad);
   function drawPad(s, p) {

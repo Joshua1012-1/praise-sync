@@ -502,3 +502,5 @@ body{--foot:0px!important}
 /* 인도자: 맨 위에는 제목(키)과 편집만, 나머지는 모두 버튼 */
 .sb.lead{gap:8px;padding-top:max(8px,var(--st));padding-bottom:max(10px,env(safe-area-inset-bottom))}.sb.lead header{min-height:42px;justify-content:center}.sb.lead header>div{max-width:calc(100% - 140px)}.sb.lead h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sb.lead header .editbtn{position:absolute;right:0;top:50%;transform:translateY(-50%);min-height:40px;padding:0 16px;margin:0;font-size:15px}.sb.lead header .editbtn.on{background:var(--cue);color:#0c0c0c;border-color:var(--cue)}
+/* 아이폰 홈 화면 앱: 맨 위 색 띠(#edge, 12px)가 내용을 덮지 않게 그 아래에서 시작한다 */
+.ios-app .sb,.ios-app .sb.lead,.ios-app .view:not(.screen),.ios-app .view.clean{padding-top:max(20px,var(--st))}
