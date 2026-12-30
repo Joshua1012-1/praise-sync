@@ -490,3 +490,11 @@ body{--foot:0px!important}
 
 /* 배경이 없으면 회중 화면은 검정 */
 .stage,.bgc .none{background:#000}
+
+/* 배경 묶음 */
+.bggroups{display:grid;gap:8px;margin-top:12px}.bggroup{border:1px solid var(--line);border-radius:8px;background:var(--paper)}.bggroup.on{border-color:var(--violet)}
+.bggroup summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;cursor:pointer;list-style:none}.bggroup summary::-webkit-details-marker{display:none}
+.bggroup summary::before{content:'';flex:none;width:9px;height:9px;border:solid var(--violet);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg);margin:0 5px 0 2px}.bggroup[open] summary::before{transform:rotate(45deg) translate(-2px,-2px)}
+.bggroup summary b{font-size:17px;white-space:nowrap}.bggroup summary small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bggroup.on summary small{color:var(--violet);font-weight:600}
+.peek{margin-left:auto;display:flex;gap:4px;flex:none}.peek img{width:52px;aspect-ratio:16/9;object-fit:cover;border-radius:3px;display:block}.bggroup[open] .peek{display:none}.bggroup .bgg{margin:0;padding:4px 12px 12px}
+@media(max-width:699px){.peek img{width:38px}.peek img:nth-child(n+4){display:none}}
