@@ -511,7 +511,7 @@ function camera(code) {
   function draw() {
     if (video.videoWidth) frame.style.setProperty('--ar', video.videoWidth / video.videoHeight); // 테두리가 영상 모양에 딱 맞게
     root.classList.toggle('onair', on && !!stream); tally.textContent = !stream ? '' : `${me ? me.n + '번 ' : ''}${on ? '방송 중' : '대기 중'}`; go.hidden = !!stream; flip.hidden = res.hidden = napBtn.hidden = !stream; { const okay = stream && links; sleepDot.textContent = !stream ? '카메라가 꺼졌어요. 두 번 눌러 확인해 주세요.' : !okay ? '연결이 끊겼어요. 다시 연결하는 중…' : on ? '방송 중' : '대기 중'; sleepDot.className = 'slpstate' + (!okay ? ' bad' : on ? ' oncam' : ''); } focus.hidden = !has('focusMode', 'manual'); focus.textContent = pref.focus ? '초점 고정됨' : '초점 고정'; focus.setAttribute('aria-pressed', !!pref.focus); wb.hidden = !has('whiteBalanceMode', 'manual'); wb.textContent = pref.wb ? '색 고정됨' : '색 고정'; wb.setAttribute('aria-pressed', !!pref.wb); turn.hidden = !stream || !(video.videoHeight > video.videoWidth);
-    msg.textContent = bad || (!stream ? '이 휴대폰을 예배 배경 카메라로 씁니다. 소리는 보내지 않습니다.' : links ? '연결됨. 이 화면을 켜 둔 채로 고정해 주세요.' + (q?.w ? ` ${Math.min(q.w, q.h)}p, ${q.mb.toFixed(1)}Mbps` + (q.rtt == null ? '' : `, 신호 왕복 ${q.rtt}ms`) + (q.low ? ' (회중 화면을 열면 더 선명하게 보냅니다)' : on && q.mb < 2.5 && q.why === 'bandwidth' ? '. 와이파이가 느려 화질이 낮아졌어요. 공유기에 가까이 두거나 5GHz로 연결해 주세요.' : q.why === 'cpu' ? '. 휴대폰이 바빠 화질이 낮아졌어요. 720p로 바꿔 보세요.' : q.rtt > 60 ? '. 와이파이가 붐벼 영상이 늦어질 수 있어요. 5GHz로 연결하거나 카메라 수를 줄여 주세요.' : '') : '') : !up ? '서버에 연결하는 중…' : eyes ? '맥과 연결하는 중… 계속 안 되면 같은 와이파이인지 확인해 주세요.' : '자막 화면을 기다리는 중…');
+    msg.textContent = bad || (!stream ? '이 스마트폰을 예배 화면의 웹캠으로 사용합니다. 소리는 보내지 않습니다.' : links ? '연결됨. 이 화면을 켜 둔 채로 고정해 주세요.' + (q?.w ? ` ${Math.min(q.w, q.h)}p, ${q.mb.toFixed(1)}Mbps` + (q.rtt == null ? '' : `, 신호 왕복 ${q.rtt}ms`) + (q.low ? ' (회중 화면을 열면 더 선명하게 보냅니다)' : on && q.mb < 2.5 && q.why === 'bandwidth' ? '. 와이파이가 느려 화질이 낮아졌어요. 공유기에 가까이 두거나 5GHz로 연결해 주세요.' : q.why === 'cpu' ? '. 스마트폰이 바빠 화질이 낮아졌어요. 720p로 바꿔 보세요.' : q.rtt > 60 ? '. 와이파이가 붐벼 영상이 늦어질 수 있어요. 5GHz로 연결하거나 카메라 수를 줄여 주세요.' : '') : '') : !up ? '서버에 연결하는 중…' : eyes ? 'PC와 연결하는 중… 계속 안 되면 같은 와이파이인지 확인해 주세요.' : '자막 화면을 기다리는 중…');
   }
   async function start() {
     bad = ''; const hd = pref.res !== '720', want = { width: { ideal: hd ? 1920 : 1280 }, height: { ideal: hd ? 1080 : 720 }, frameRate: { ideal: 30 } };
@@ -701,7 +701,8 @@ function leader() {
   body.addEventListener('focusout', () => { if (lateBg) setTimeout(() => { if (lateBg && tab === 'bg') softBg(); }, 300); });
   function drawBg() {
     lateBg = false;
-    const wt = scope === 'wait', w = S.look.wait; S.look.tt ||= { ...NOLOOK.tt }; if (!wt && scope !== 'all' && !S.songs.some(s => s.id === scope)) scope = 'all';
+    const wt = scope === 'wait', w = S.look.wait; if (S.look.bg === 'black') S.look.bg = ''; // 배경 없음이 곧 검정이다
+    S.look.tt ||= { ...NOLOOK.tt }; if (!wt && scope !== 'all' && !S.songs.some(s => s.id === scope)) scope = 'all';
     useLook(S.look);
     const y = body.scrollTop, y2 = body.querySelector('.bgs>.fields')?.scrollTop || 0, song = S.songs.find(s => s.id === scope), at = song || S.songs[clampPos(S.songs, S.pos).song], shown = wt ? sceneBg(at, S.look, true)[0] : song ? bgOf(song, S.look) : S.look.bg, own = wt ? w.bg : song ? song.bg || '' : S.look.bg, stg = stage(testBg);
     const card = (id, name, pic) => h('button', { className: 'bgc', 'aria-pressed': own === id, onclick: () => setBg(id) }, pic, h('span', {}, name));
@@ -719,12 +720,11 @@ function leader() {
       const sig = JSON.stringify([err, using, BG.cam.label(), all.map(d => [d.deviceId, d.label])]); if (camBox.dataset.sig === sig) return; camBox.dataset.sig = sig;
       camBox.replaceChildren(...[err && h('p', { className: 'bad' }, why),
         list.length > 0 && h('label', {}, '사용할 카메라', h('select', { id: 'camera', onchange: e => { const d = list.find(x => x.deviceId === e.target.value); if (d) choose(d); } }, lost && h('option', { value: '', selected: true }, `${BG.cam.label()} (연결 끊김)`), list.map((d, i) => h('option', { value: d.deviceId, selected: !lost && d.deviceId === using }, d.label || `카메라 ${i + 1}`)))),
-        h('button', { id: 'manycams', onclick: () => { kind = 'cam'; share(); } }, '휴대폰 여러 대 연결하기'),
+        h('button', { id: 'manycams', className: 'main', onclick: () => { kind = 'cam'; share(); } }, '스마트폰을 웹캠으로 사용하기'), h('p', { className: 'mute' }, '아이폰, 안드로이드 모두 됩니다. QR을 찍으면 무선으로 연결되고 8대까지 쓸 수 있습니다.'),
         phone && phone.deviceId !== using && h('button', { className: 'main', id: 'useiphone', onclick: () => choose(phone) }, '아이폰 카메라로 바꾸기'),
-        MAC && !phone && CHROMY && h('div', { className: 'tip' }, h('p', {}, h('b', {}, '아이폰 카메라는 사파리에서 열어야 잘 잡힙니다. '), '크롬은 아이폰이 연결돼 있어도 목록에 보여 주지 않는 경우가 있어요. 링크를 복사해 사파리 주소창에 붙여 넣으면 이 방이 곡과 함께 그대로 열립니다.'),
-          h('button', { className: 'main', id: 'tosafari', onclick: () => { const u = `${location.origin}/lead#${S.code}.${S.key}`; navigator.clipboard.writeText(u).then(() => toast('복사했어요. 사파리를 열고 주소창에 붙여 넣으세요.')).catch(() => toast('복사하지 못했어요. 공유 → 다른 사람에게 자막 맡기기에서 복사해 주세요.')); } }, '사파리에서 열 링크 복사')),
         h('button', { id: 'camagain', onclick: () => { BG.cam.restart(); toast('카메라를 다시 찾고 있어요.'); } }, '카메라 다시 찾기'),
-        MAC && !phone && h('details', { open: camHelp, ontoggle: e => { camHelp = e.target.open; } }, h('summary', {}, '그래도 아이폰이 안 나오면'), h('ol', {}, ['맥에서 FaceTime을 열고 메뉴 막대의 비디오에 아이폰이 있는지 봅니다. 거기에도 없으면 아래를 확인하세요.', '맥북과 아이폰이 같은 Apple 계정인지 확인합니다. 와이파이와 블루투스만 같아서는 안 됩니다.', '아이폰 설정 → 일반 → AirPlay 및 연속성 → 연속성 카메라를 켭니다.', '아이폰의 개인용 핫스팟과 맥의 인터넷 공유, AirPlay, Sidecar를 끕니다.', '케이블로 맥북에 꽂고, 아이폰에서 이 컴퓨터를 신뢰한 뒤 화면을 잠급니다.'].map(t => h('li', {}, t))), h('p', { className: 'mute' }, 'iPhone XR 이후 기종(iOS 16 이상)과 macOS 13 이상에서 됩니다.'))].filter(Boolean));
+        MAC && !phone && h('details', { open: camHelp, ontoggle: e => { camHelp = e.target.open; } }, h('summary', {}, '아이폰을 QR 없이 맥에 바로 연결하려면'), CHROMY && h('div', { className: 'tip' }, h('p', {}, h('b', {}, '아이폰 카메라는 사파리에서 열어야 잘 잡힙니다. '), '크롬은 아이폰이 연결돼 있어도 목록에 보여 주지 않는 경우가 있어요. 링크를 복사해 사파리 주소창에 붙여 넣으면 이 방이 곡과 함께 그대로 열립니다.'),
+          h('button', { className: 'main', id: 'tosafari', onclick: () => { const u = `${location.origin}/lead#${S.code}.${S.key}`; navigator.clipboard.writeText(u).then(() => toast('복사했어요. 사파리를 열고 주소창에 붙여 넣으세요.')).catch(() => toast('복사하지 못했어요. 공유 → 다른 사람에게 자막 맡기기에서 복사해 주세요.')); } }, '사파리에서 열 링크 복사')), h('ol', {}, ['맥에서 FaceTime을 열고 메뉴 막대의 비디오에 아이폰이 있는지 봅니다. 거기에도 없으면 아래를 확인하세요.', '맥북과 아이폰이 같은 Apple 계정인지 확인합니다. 와이파이와 블루투스만 같아서는 안 됩니다.', '아이폰 설정 → 일반 → AirPlay 및 연속성 → 연속성 카메라를 켭니다.', '아이폰의 개인용 핫스팟과 맥의 인터넷 공유, AirPlay, Sidecar를 끕니다.', '케이블로 맥북에 꽂고, 아이폰에서 이 컴퓨터를 신뢰한 뒤 화면을 잠급니다.'].map(t => h('li', {}, t))), h('p', { className: 'mute' }, 'iPhone XR 이후 기종(iOS 16 이상)과 macOS 13 이상에서 됩니다.'))].filter(Boolean));
     };
     onCam = camUi; queueMicrotask(camUi);
     const paint = () => { useLook(S.look); testBg.set(shown, sceneBg(null, wt ? S.look : { ...S.look, bg: shown }, wt)[1]); if (wt) return stg.draw(at, 0, S.look, false, false, 'wait'); if (tv) return stg.draw(at, 0, S.look, false, false, 'title'); const pg = pagesOf(at); at && pg.length ? stg.draw(at, at === S.songs[S.pos.song] ? clampPos(S.songs, S.pos).page : 0, S.look) : stg.draw({ title: '곡 제목', lyrics: '가사가 이렇게\n보여요', lines: 0 }, 0, S.look); };
@@ -773,7 +773,7 @@ function leader() {
         h('label', { className: 'chk' }, h('input', { type: 'checkbox', id: 'intro', checked: !S.look.noIntro, onchange: e => { mark(); S.look.noIntro = !e.target.checked; useLook(S.look); changed(); } }), '곡을 시작할 때 제목 화면 먼저 보이기')])),
       h('section', { className: 'fields' },
         h('div', {}, h('div', { className: 'headrow' }, h('h3', {}, wt ? '예배 전 화면 배경' : song ? `배경 (${titleOf(song)}만)` : '배경')),
-          h('div', { className: 'bgg' }, card('', wt ? '가사 배경과 같게' : song ? '모든 곡과 같게' : '배경 없음', h('div', { className: 'none' })), sets(true), sets(false), card('cam', '카메라 영상', h('div', { className: 'camcard' }, 'CAM')),
+          h('div', { className: 'bgg' }, card('', wt ? '가사 배경과 같게' : song ? '모든 곡과 같게' : '배경 없음', h('div', { className: 'none' })), sets(true), wt || song ? sets(false) : null, card('cam', '카메라 영상', h('div', { className: 'camcard' }, 'CAM')),
             S.look.imgs.map(id => h('div', { className: 'mine' }, card(id, '내 배경', h('img', { src: urlOf(id), alt: '' })), h('button', { className: 'x', 'aria-label': '이 배경 지우기', onclick: () => {
               S.look.imgs = S.look.imgs.filter(i => i !== id); if (S.look.bg === id) S.look.bg = ''; if (S.look.wait.bg === id) S.look.wait = { ...S.look.wait, bg: '' }; for (const s of S.songs) if (s.bg === id) s.bg = ''; if (![...lib.values()].some(x => x.kind === 'set' && x.look?.imgs?.includes(id))) pics.del(id); changed(); drawBg(); } }, '지우기'))),
             h('button', { className: 'bgc add', onclick: () => file.click() }, '사진·GIF 추가')), file, camBox,
@@ -980,7 +980,7 @@ const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
     out.use(t); t.addEventListener('ended', () => { out.stop(); toast(`${nm} 가져오기를 멈췄어요.`); });
   }
   const addWinBtn = h('button', { className: 'tile add', id: 'addwin', onclick: () => addWin() }, '+ 화면 창', h('br'), '가져오기');
-  const addCam = h('button', { className: 'tile add', onclick: () => { kind = 'cam'; share(); } }, '+ 휴대폰', h('br'), '카메라 연결');
+  const addCam = h('button', { className: 'tile add', onclick: () => { kind = 'cam'; share(); } }, '+ 스마트폰', h('br'), '웹캠 연결');
   function drawCams() {
     const all = RTC.cams(), a = S.air || ''; V.cams.hidden = false;
     const want = [{ key: '', no: '0', name: '원래 배경' }, ...all.map(c => ({ key: 'p:' + c.id, no: c.n || '', name: c.name || `카메라 ${c.n || ''}`, id: c.id, live: c.live })), ...(PC || a === 'cam' ? [{ key: 'cam', no: '9', name: '이 PC 카메라' }] : [])];
@@ -1082,7 +1082,7 @@ const key = t => PC ? ` (${t})` : '';
     if (kind === 'cue') try { await cueKey(); } catch { kind = 'sing'; toast('찬양 인도자 QR을 만들지 못했어요. 연결 상태를 확인해 주세요.'); }
     try { await camLink(); } catch { if (kind === 'cam') { kind = 'sing'; toast('카메라 QR을 만들지 못했어요. 연결 상태를 확인해 주세요.'); } }
     const root = location.origin + '/' + S.code, url = kind === 'cam' ? root + '/cam?k=' + S.ckey : kind === 'sing' ? root : root + '/board' + (kind === 'cue' ? '?k=' + S.bkey : ''), lead = `${location.origin}/lead#${S.code}.${S.key}`;
-    const KIND = { sing: ['싱어', '카메라로 찍으면 가사가 열려요'], play: ['연주자', '카메라로 찍으면 싱크보드가 열려요'], cue: ['찬양 인도자', '카메라로 찍으면 신호를 보낼 수 있어요'], cam: ['카메라', '아이폰으로 찍으면 카메라가 됩니다'] };
+    const KIND = { sing: ['싱어', '카메라로 찍으면 가사가 열려요'], play: ['연주자', '카메라로 찍으면 싱크보드가 열려요'], cue: ['찬양 인도자', '카메라로 찍으면 신호를 보낼 수 있어요'], cam: ['카메라', '스마트폰을 웹캠으로 사용합니다'] };
     const copy = (t, m) => navigator.clipboard ? navigator.clipboard.writeText(t).then(() => toast(m)).catch(() => toast('복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.')) : toast('복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.');
     const pinBox = h('div', {}, h('p', {}, `PC에서 ${location.host}에 들어가 연결 번호를 입력하세요. 휴대폰과 PC 어느 쪽에서나 넘길 수 있습니다.`), h('button', { onclick: async e => {
       const b = e.currentTarget; b.disabled = true;
@@ -1090,10 +1090,10 @@ const key = t => PC ? ` (${t})` : '';
       catch { b.disabled = false; dlg.close(); toast('번호를 받지 못했어요. 연결 상태를 확인해 주세요.'); }
     } }, 'PC 연결 번호 받기'));
     dlg.replaceChildren(h('div', { className: 'share' }, h('div', { className: 'tabs' }, Object.entries(KIND).map(([k, v]) => h('button', { 'aria-pressed': k === kind, onclick: () => { kind = k; share(); } }, v[0]))), h('h2', {}, KIND[kind][1]), qrSvg(url),
-      h('div', { className: 'board', 'aria-label': '방 번호 ' + S.code }, [...S.code].map(c => h('b', {}, c))), h('div', { className: 'url' }, kind === 'cam' ? '카메라로 쓸 휴대폰마다 이 QR을 찍으세요. 맥과 같은 와이파이여야 하고, 8대까지 연결됩니다.' : kind === 'cue' ? '찬양 인도자에게만 보여 주세요. 이 QR로 들어온 사람은 신호를 보낼 수 있습니다.' : url),
+      h('div', { className: 'board', 'aria-label': '방 번호 ' + S.code }, [...S.code].map(c => h('b', {}, c))), h('div', { className: 'url' }, kind === 'cam' ? '웹캠으로 쓸 스마트폰마다 이 QR을 찍으세요. 아이폰과 안드로이드 모두 되고, PC와 같은 와이파이에서 8대까지 연결됩니다.' : kind === 'cue' ? '찬양 인도자에게만 보여 주세요. 이 QR로 들어온 사람은 신호를 보낼 수 있습니다.' : url),
       h('div', { className: 'btns' }, h('button', { className: 'rose', onclick: () => { dlg.close(); copy(url, `${KIND[kind][0]}용 링크를 복사했어요.`); } }, `${KIND[kind][0]}용 링크 복사`),
         h('button', { className: 'bare', onclick: () => dlg.close() }, '닫기')),
-      kind === 'cam' && canWin && h('details', {}, h('summary', {}, '다른 카메라 앱을 쓰려면'), h('p', {}, '아이폰 화면을 맥에 띄운 뒤 그 창을 가져옵니다.'), h('ol', {}, ['아이폰을 케이블로 맥에 꽂고 이 컴퓨터를 신뢰합니다.', '맥에서 QuickTime Player를 열고 파일 → 새로운 동영상 녹화를 누릅니다.', '녹화 버튼 옆 화살표에서 화면(또는 카메라)을 아이폰으로 고릅니다. 녹화는 누르지 않아도 됩니다.', '아이폰에서 카메라 앱을 열고 가로로 눕힙니다. 버튼을 숨길 수 있는 앱이면 숨깁니다.', '아래 버튼을 누르고 QuickTime 창을 고릅니다.'].map(t => h('li', {}, t))), h('button', { onclick: () => { dlg.close(); addWin(); } }, '화면 창 가져오기')),
+      kind === 'cam' && canWin && h('details', {}, h('summary', {}, '다른 카메라 앱을 쓰려면 (맥과 아이폰)'), h('p', {}, '아이폰 화면을 맥에 띄운 뒤 그 창을 가져옵니다.'), h('ol', {}, ['아이폰을 케이블로 맥에 꽂고 이 컴퓨터를 신뢰합니다.', '맥에서 QuickTime Player를 열고 파일 → 새로운 동영상 녹화를 누릅니다.', '녹화 버튼 옆 화살표에서 화면(또는 카메라)을 아이폰으로 고릅니다. 녹화는 누르지 않아도 됩니다.', '아이폰에서 카메라 앱을 열고 가로로 눕힙니다. 버튼을 숨길 수 있는 앱이면 숨깁니다.', '아래 버튼을 누르고 QuickTime 창을 고릅니다.'].map(t => h('li', {}, t))), h('button', { onclick: () => { dlg.close(); addWin(); } }, '화면 창 가져오기')),
       h('details', {}, h('summary', {}, 'PC에서 넘기기'), pinBox),
       h('details', {}, h('summary', {}, '빔프로젝터에 띄우기'), h('p', {}, '프로젝터가 연결된 PC에서 아래 주소를 열면 가사와 배경만 나옵니다.'), h('p', { className: 'url' }, root + '/screen'), h('button', { onclick: () => { dlg.close(); copy(root + '/screen' + (S.ckey ? '?k=' + S.ckey : ''), '스크린 주소를 복사했어요.'); } }, '스크린 주소 복사')),
       h('details', {}, h('summary', {}, '다른 사람에게 자막 맡기기'), h('p', {}, '이 링크를 가진 사람은 가사를 넘기고 고칠 수 있어요. 함께 진행할 사람에게만 보내세요.'), h('button', { onclick: () => { dlg.close(); copy(lead, '자막용 링크를 복사했어요.'); } }, '자막용 링크 복사'))));

@@ -487,3 +487,6 @@ body{--foot:0px!important}
 .camera.onair .cframe::after{content:'';position:absolute;inset:0;border:7px solid #e5122d;pointer-events:none}
 .cframe .tally{left:16px;top:16px}.cframe .tally:empty{display:none}
 @media(orientation:portrait){.cframe{margin-top:max(calc(var(--st) + 8px),calc((100cqh - var(--cw)/var(--ar))/2 - 60px))}}
+
+/* 배경이 없으면 회중 화면은 검정 */
+.stage,.bgc .none{background:#000}
