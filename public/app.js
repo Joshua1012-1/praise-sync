@@ -233,7 +233,7 @@ function fit(box, song, page, scale, big) {
   const fid = face(box, song); box.replaceChildren(); if (!cur) return;
   const fill = (el, g) => el.replaceChildren(...(g.lines.length ? g.lines : [g.label]).map(l => h('span', {}, l)));
   const el = h('div'), css = document.documentElement.style, memo = [box.clientWidth, box.clientHeight, scale, big, song.size, fid, fontEpoch, ...['--lh', '--ls', '--size'].map(k => css.getPropertyValue(k))].join('|'); box.append(el);
-  const known = sizes.get(pages); if (known?.has(memo)) { el.style.fontSize = known.get(memo) + 'px'; return fill(el, cur); }
+  const known = sizes.get(pages); if (known?.has(memo)) { const [z, one] = known.get(memo); el.style.fontSize = z + 'px'; if (one) el.style.whiteSpace = 'nowrap'; return fill(el, cur); }
   const W = box.clientWidth, H = box.clientHeight, u = big ? H / 560 : 1; if (!W || !H) return; // u: 무대가 작아도 비율이 같게
   // 줄간격을 줄여도 글자가 커지지 않게, 높이는 기본 줄간격(1.42) 이상으로 잰다
   const lh = Math.max(1.42, +css.getPropertyValue('--lh') || 1.42), probe = h('div', { style: `position:absolute;visibility:hidden;display:block;inset:auto;left:0;top:0;line-height:${lh}` }); box.append(probe);
@@ -251,7 +251,8 @@ function fit(box, song, page, scale, big) {
     size = big ? Math.min(lo, base, Math.max(wide, 34 * u)) : Math.min(lo, (tiny ? Math.max(wide, 34 * u) : Math.min(wide, tall, H / (big ? 3 : 4.5))) * pct * own);
   }
   probe.remove(); size = Math.max(big ? 2 : 10, size);
-  el.style.fontSize = size + 'px'; if (known) known.set(memo, size); else sizes.set(pages, new Map([[memo, size]]));
+  const one = big && !tiny; if (one) el.style.whiteSpace = 'nowrap'; // 작은 미리보기에서 글자 폭이 반올림돼 실제와 다르게 줄이 바뀌는 일을 막는다
+  el.style.fontSize = size + 'px'; if (known) known.set(memo, [size, one]); else sizes.set(pages, new Map([[memo, [size, one]]]));
   fill(el, cur);
 }
 
@@ -942,7 +943,7 @@ function leader() {
   }
 
   function drawEdit() {
-    const s = S.songs[sel], y0 = body.scrollTop;
+    const s = S.songs[sel], y0 = body.scrollTop, keepAt = ['.edit>.lineup', '.split'].map(q => { const e = body.querySelector(q); return [q, e?.scrollTop || 0, e?.dataset.id]; });
     const ul = h('ul', { className: 'songs' }, S.songs.map((x, i) => h('li', { className: i === sel ? 'on' : '', 'data-id': x.id },
       h('span', { className: 'no' }, String(i + 1)),
       h('button', { className: 'pick', 'aria-current': i === sel, onclick: () => { sel = i; drawEdit(); if (innerWidth < WIDE) body.querySelector('.fields')?.scrollIntoView(); } }, titleOf(x), h('small', {}, `${pagesOf(x).length}페이지${x.key ? ', ' + x.key : ''}`)),
@@ -951,18 +952,14 @@ function leader() {
         const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1; if (to < 0 || to >= S.songs.length) return;
         e.preventDefault(); rearrange(() => S.songs.splice(to, 0, S.songs.splice(i, 1)[0])); body.querySelectorAll('.songs .grip')[to]?.focus();
       } }, h('i'), h('i'), h('i')))));
-    const list = h('section', {}, h('input', { id: 'listname', className: 'listname', value: S.look.name, placeholder: '오늘 부를 곡', maxLength: 40, 'aria-label': '목록 제목', autocomplete: 'off', enterKeyHint: 'done', oninput: e => { S.look.name = e.target.value; changed(400); }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); } }), ul,
+    const list = h('section', { className: 'lineup' }, h('input', { id: 'listname', className: 'listname', value: S.look.name, placeholder: '오늘 부를 곡', maxLength: 40, 'aria-label': '목록 제목', autocomplete: 'off', enterKeyHint: 'done', oninput: e => { S.look.name = e.target.value; changed(400); }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); } }), ul,
       h('div', { className: 'row' }, h('button', { className: 'main', onclick: () => openLib('song') }, '보관함에서 찾기'), h('button', { onclick: () => add() }, '새 곡 쓰기'), S.songs.length > 0 && h('button', { onclick: () => saveSet() }, '리스트 저장'), h('button', { onclick: () => openLib('set') }, '리스트 불러오기'), !S.songs.length && h('button', { onclick: () => add(EX) }, '예시 넣어 보기'),
         S.songs.length > 1 && h('button', { onclick: () => { const old = S.songs, p = S.pos; S.songs = []; S.pos = startOf(0); sel = 0; changed(); drawEdit(); toast('오늘 목록을 비웠어요. 곡은 보관함에 있어요.', '되돌리기', () => { S.songs = old; S.pos = p; changed(); show(tab); }); } }, '목록 비우기')));
-    list.append(h('div', { className: 'auto' }, h('label', {}, '모든 곡: 한 페이지에 자동으로', h('select', { id: 'autolines', onchange: e => { resplit(() => { S.look.lines = +e.target.value; }); drawEdit(); } }, [1, 2, 3, 4, 5, 6, 7, 8].map(n => h('option', { value: n, selected: S.look.lines === n }, `${n}줄씩`)))),
-      h('label', { className: 'chk' }, h('input', { type: 'checkbox', id: 'breaks', checked: !S.look.join, onchange: e => { resplit(() => { S.look.join = !e.target.checked; }); drawEdit(); } }), '빈 줄이 있으면 거기서도 나누기')));
     if (!s) return body.replaceChildren(h('div', { className: 'edit' }, list, h('div', { className: 'empty' }, h('p', {}, '새 곡을 쓰거나 보관함에서 찾아 넣으세요. 가사는 자동으로 페이지로 나뉘고 보관됩니다.'))));
     const head = h('h3', { 'aria-live': 'polite' }), grid = h('div', { className: 'pages' });
     // 실제 회중 화면 모양 그대로 줄인 그림
     const shots = new Map();
     const shot = i => { const st = stage(null), id = bgOf(s, S.look); let src = ''; if (BG.presets[id]) { if (!shots.has(id)) shots.set(id, BG.thumbUrl(id)); src = shots.get(id); } else if (BG.isImg(id)) src = urlOf(id); if (src) st.el.style.background = `linear-gradient(rgb(5 3 12/${S.look.dim}%) 0 0),url("${src}") center/cover`; return { el: st.el, go: () => st.draw(s, i, S.look) }; };
-    const strip = h('div', { className: 'strip', 'aria-label': '지금 설정으로 나뉜 모습' });
-    list.querySelector('.auto').append(h('p', { className: 'mute stripname' }), strip);
     // 이 페이지의 줄 수만 바꾼다. 남거나 모자란 줄은 다음 페이지로 넘어가거나 당겨 온다.
     const setLines = (i, g, d) => {
       const m = splitLyrics.readPl(s.pl); m.set(g.at, g.lines.length + d);
@@ -977,29 +974,30 @@ function leader() {
     const quick = h('div', { className: 'row quick' }, h('span', { className: 'mute' }, '이름 한 번에 붙이기'), h('button', { onclick: () => fillNames('chorus') }, '1절, 후렴, 2절, 후렴'), h('button', { onclick: () => fillNames('verse') }, '1절, 2절, 3절'));
     const undoPl = h('button', { onclick: () => { const old = s.pl; resplit(() => { s.pl = ''; twins(s); }); refresh(); toast('페이지별 줄 수를 지웠어요.', '되돌리기', () => { resplit(() => { s.pl = old; twins(s); }); drawEdit(); }); } }, '페이지별 줄 수 지우기');
     const small = list.querySelectorAll('.pick')[sel], web = h('a', { className: 'web', target: '_blank', rel: 'noopener' }, '웹에서 가사 찾기');
+    let shown = [], gw = 0; new ResizeObserver(() => { const w = grid.clientWidth; if (w && w !== gw) { gw = w; for (const x of shown) x.go(); } }).observe(grid); // 창 크기가 바뀌면 미리보기 글자도 다시 맞춘다
     const refresh = () => {
       web.href = webUrl(s.title); web.hidden = !s.title.trim() || !!s.lyrics.trim(); const p = pagesOf(s); head.textContent = `${p.length}페이지로 나뉘었어요`;
       small.replaceChildren(titleOf(s), h('small', {}, `${p.length}페이지${s.key ? ', ' + s.key : ''}`));
-const pics2 = p.map((g, i) => shot(i)), mini = p.map((g, i) => shot(i));
-      strip.replaceChildren(...mini.map((m, i) => h('figure', {}, m.el, h('figcaption', {}, String(i + 1))))); strip.previousSibling.textContent = p.length ? `‘${titleOf(s)}’은 이렇게 ${p.length}페이지로 나와요` : '';
+      const pics2 = p.map((g, i) => shot(i));
       grid.replaceChildren(...p.map((g, i) => h('div', { className: 'pg' }, h('i', {}, g.lines.length ? namer(g, i) : h('span', {}, g.label), h('span', {}, String(i + 1))), pics2[i].el,
         g.lines.length ? h('div', { className: 'cnt' + (g.own ? ' own' : ''), role: 'group', 'aria-label': `${i + 1}페이지 줄 수` },
           h('button', { 'aria-label': `${i + 1}페이지 한 줄 줄이기`, disabled: g.lines.length < 2, onclick: () => setLines(i, g, -1) }, '−'), h('span', {}, g.lines.length + '줄'),
           h('button', { 'aria-label': `${i + 1}페이지 한 줄 늘리기`, disabled: g.lines.length >= Math.min(8, g.left), onclick: () => setLines(i, g, 1) }, '+')) : null)));
-      for (const x of [...pics2, ...mini]) x.go();
+      shown = pics2; for (const x of pics2) x.go();
       undoPl.hidden = !s.pl; quick.hidden = p.length < 2 || p.some(g => g.label);
     };
     let lazy;
     const field = k => e => { if (k === 'lyrics') { s.pl = splitLyrics.movePl(s.pl, s.lyrics, e.target.value); s.tags = splitLyrics.movePl(s.tags, s.lyrics, e.target.value); } s[k] = e.target.value; twins(s); clearTimeout(lazy); k === 'lyrics' ? lazy = setTimeout(refresh, 180) : refresh(); changed(400); };
     const seg = h('div', { className: 'seg', role: 'group', 'aria-label': '한 페이지에 보일 줄 수' }, [0, 1, 2, 3, 4, 5, 6, 8].map(n => h('button', { 'aria-pressed': (s.lines || 0) === n, onclick: e => { const b = e.currentTarget; resplit(() => { s.lines = n; twins(s); }); for (const c of seg.children) c.setAttribute('aria-pressed', c === b); refresh(); } }, n ? String(n) : '자동')));
-    body.replaceChildren(h('div', { className: 'edit' }, list, h('section', { className: 'fields' },
+    body.replaceChildren(h('div', { className: 'edit' }, list, h('section', { className: 'fields' }, h('div', { className: 'write' },
       h('div', { className: 'row' }, h('label', { className: 'grow' }, '곡 제목', h('input', { id: 'title', value: s.title, maxLength: 120, oninput: field('title') })), h('label', { className: 'small' }, '키', h('input', { id: 'key', value: s.key, maxLength: 20, oninput: field('key') }))),
-      h('label', {}, '소제목', h('input', { id: 'sub', value: s.sub || '', maxLength: 120, placeholder: '제목 화면에서 제목 아래에 작게 나옵니다 (예: 시편 23편)', oninput: field('sub') })),
-      h('label', {}, '가사', h('textarea', { id: 'lyrics', maxLength: 20000, value: s.lyrics, oninput: field('lyrics'), placeholder: '가사를 붙여 넣으세요.' })), h('div', { className: 'row' }, h('button', { onclick: () => { if (!s.title.trim() && !s.lyrics.trim()) return toast('제목이나 가사를 먼저 써 주세요.'); if (!s.lib || s.lib === '-') s.lib = uid(); const was = lib.get(s.lib); if (was?.deleted) lib.delete(s.lib); changed(); putLib({ ...lib.get(s.lib), ...Object.fromEntries(FIELDS.map(k => [k, s[k]])), id: s.lib, used: Date.now() }); toast(`‘${titleOf(s)}’ 곡을 보관함에 저장했어요.`); } }, '이 곡 보관함에 저장'), web),
-      h('p', { className: 'mute' }, '1절, 후렴 같은 이름은 적지 않아도 됩니다. 똑같이 반복되는 부분은 후렴으로 자동 표시되고, 아래 카드에서 눌러 바꿀 수 있어요. “---”만 적으면 그 자리에서 항상 나뉩니다.'),
-      h('div', {}, h('b', { style: 'font-size:14px' }, '이 곡만 줄 수 바꾸기'), seg),
-      h('div', {}, head, h('p', { className: 'mute' }, '위쪽 이름을 누르면 1절, 후렴을 고르고, −와 +로 줄 수를 바꿉니다.'), quick, grid, undoPl))));
-    refresh(); body.scrollTop = y0;
+      h('label', {}, '소제목', h('input', { id: 'sub', value: s.sub || '', maxLength: 120, placeholder: '제목 아래에 작게 (예: 시편 23편)', oninput: field('sub') })),
+      h('label', { className: 'ly' }, '가사', h('textarea', { id: 'lyrics', maxLength: 20000, value: s.lyrics, oninput: field('lyrics'), placeholder: '가사를 붙여 넣으세요.' })), h('div', { className: 'row' }, h('button', { onclick: () => { if (!s.title.trim() && !s.lyrics.trim()) return toast('제목이나 가사를 먼저 써 주세요.'); if (!s.lib || s.lib === '-') s.lib = uid(); const was = lib.get(s.lib); if (was?.deleted) lib.delete(s.lib); changed(); putLib({ ...lib.get(s.lib), ...Object.fromEntries(FIELDS.map(k => [k, s[k]])), id: s.lib, used: Date.now() }); toast(`‘${titleOf(s)}’ 곡을 보관함에 저장했어요.`); } }, '이 곡 보관함에 저장'), web),
+      h('p', { className: 'mute' }, '1절, 후렴 같은 이름은 적지 않아도 됩니다. 똑같이 반복되는 부분은 후렴으로 자동 표시되고, 페이지 카드에서 눌러 바꿀 수 있어요. “---”만 적으면 그 자리에서 항상 나뉩니다.')),
+      h('div', { className: 'split', 'data-id': s.id }, head,
+      h('div', {}, h('b', { style: 'font-size:14px' }, '한 페이지에 몇 줄'), seg, h('label', { className: 'chk' }, h('input', { type: 'checkbox', id: 'breaks', checked: !S.look.join, onchange: e => { resplit(() => { S.look.join = !e.target.checked; }); refresh(); } }), '빈 줄에서도 나누기 (모든 곡)')),
+      h('div', {}, h('p', { className: 'mute' }, '위쪽 이름을 누르면 1절, 후렴을 고르고, −와 +로 줄 수를 바꿉니다.'), quick, grid, undoPl)))));
+    refresh(); body.scrollTop = y0; for (const [q, y, id] of keepAt) { const e = body.querySelector(q); if (e && (q !== '.split' || id === s.id)) e.scrollTop = y; }
   }
 
   /* 진행 */

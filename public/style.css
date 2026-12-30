@@ -296,7 +296,6 @@ body{--sig:60px}
 @media(min-width:700px) and (min-height:600px){.keys button,.keys.main button:first-child{flex-basis:176px}}
 /* 페이지 모습 */
 .fields .pages{grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr))}.fields .pg .stage{border-radius:4px;margin-bottom:4px;outline:1px solid var(--mid)}
-.strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.strip figure{margin:0;flex:0 0 132px;text-align:center;font-size:13px}.strip .stage{border-radius:3px}.stripname:empty{display:none}
 @media(max-width:699px){.fields .pages{grid-template-columns:repeat(2,minmax(0,1fr))}.pg i .nm{max-width:82%;padding:0 2px;font-size:16px}}
 .camcard{aspect-ratio:16/9;display:grid;place-items:center;background:var(--deep);color:#fff;font-weight:700;font-size:26px}.cambox{margin:4px 0 10px}.cambox .bad{background:var(--rose);color:var(--deep);border-radius:4px;padding:8px 12px;font-weight:600}
 .fit span{text-wrap:balance}
@@ -529,3 +528,13 @@ body:has(.sb) #toast{bottom:auto;top:calc(max(20px,var(--st)) + 48px)}
 html.laid:not(.ios-app){--H:100vh;--H:100dvh}
 html.laid .view:not(.screen):not(.none){inset:auto;top:0;left:100vw;width:var(--H);height:100vw;transform-origin:0 0;transform:rotate(90deg);padding:max(8px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)) max(14px,var(--st))}
 html.laid body:has(.view:not(.screen)) #toast{top:50%;bottom:auto;left:calc(100vw - 10px);transform-origin:0 0;transform:rotate(90deg) translateX(-50%);max-width:88vh}
+/* 곡 편집: 제목·가사 칸은 좁게, 나뉜 페이지는 그 아래가 아니라 오른쪽에 두 장씩 */
+.write,.split{display:grid;gap:14px;align-content:start;min-width:0}.split .chk{margin-top:8px}
+@media(min-width:1000px) and (min-height:560px){
+ .wrap:has(>.edit){overflow:hidden;padding:14px max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
+ .edit{height:100%;grid-template-columns:clamp(236px,22vw,320px) minmax(0,1fr);gap:22px;grid-template-rows:minmax(0,1fr)}
+ .edit>.lineup,.split{overflow-y:auto;overscroll-behavior:none;-webkit-overflow-scrolling:touch;min-height:0;padding-bottom:24px}
+ .edit>.fields{grid-template-columns:minmax(0,clamp(300px,29vw,440px)) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:22px;min-height:0}
+ .write{display:flex;flex-direction:column;min-height:0;padding:3px 3px 16px}.write>*{flex:none}.write .ly{flex:1 1 0;min-height:130px;display:flex;flex-direction:column}.write .ly textarea{flex:1;min-height:0;height:auto;resize:none}
+ .split{padding:3px 8px 24px 3px;scrollbar-gutter:stable}.split .pages{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
