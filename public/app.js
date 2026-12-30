@@ -49,7 +49,15 @@ const settle = () => { if (!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?
 for (const ev of ['resize', 'orientationchange', 'pageshow', 'load']) addEventListener(ev, () => { topGap(); setTimeout(() => { topGap(); settle(); }, 300); }); visualViewport?.addEventListener('scroll', settle); visualViewport?.addEventListener('resize', settle); addEventListener('scroll', settle);
 const THEMES = { '': ['보라', '#2b1d4f', '#1a1133', '#f08cab'], sea: ['깊은 바다', '#0f3d5c', '#082538', '#7ed3ea'], forest: ['숲', '#1d4635', '#0f281e', '#f0c75e'], wine: ['포도주', '#5a1730', '#33091a', '#f6b79f'], ink: ['먹', '#2d2d31', '#161619', '#ffd166'], sunset: ['노을', '#7a3018', '#431809', '#ffc58f'], sky: ['하늘', '#1f5fae', '#12386b', '#ffd95c'], rose: ['장미', '#8a2f5b', '#4d1732', '#ffc4de'], olive: ['올리브', '#4d5423', '#2a2e10', '#f4dc8a'], gold: ['밤과 금', '#1c2745', '#0e1427', '#e8bf5a'] };
 let edge = 'main', themeId = null;
-function tint(c) { edge = c; const t = THEMES[themeId] || THEMES[''], v = c === 'main' ? t[1] : c === 'deep' ? t[2] : c; document.documentElement.style.setProperty('--edge', v); document.querySelector('meta[name=theme-color]').content = v; }
+// 아이폰은 앱을 연 순간의 색을 상태 표시줄(시계, 배터리)에 붙잡아 둔다 → 지난번 색을 기억해 처음부터 그 색으로 열고, 달라지면 색 정보를 새로 끼워 다시 읽게 한다
+const lastTint = (x => x?.p === location.pathname ? x : null)(store.get('praise.tint')); let shade = '';
+function tint(c) {
+  edge = c; const t = THEMES[themeId] || THEMES[''], v = c === 'main' ? t[1] : c === 'deep' ? t[2] : c; if (v === shade) return; shade = v;
+  document.documentElement.style.setProperty('--edge', v); const old = document.querySelector('meta[name=theme-color]'), m = old.cloneNode(); m.content = v; old.replaceWith(m); const e = document.getElementById('edge'); if (e) e.replaceWith(e.cloneNode());
+  store.set('praise.tint', { p: location.pathname, c: v, th: themeId || '' });
+}
+// 홈 화면 앱을 처음 열었는데 자막 담당이 고른 색이 기억과 다르면, 바로 한 번만 다시 열어 위쪽 색까지 맞춘다
+const bornAt = Date.now(), born = lastTint?.c; function matchBar() { if (!navigator.standalone || shade === born || Date.now() - bornAt > 8000) return; try { if (sessionStorage.getItem('praise.bar') === shade) return; sessionStorage.setItem('praise.bar', shade); if (store.get('praise.tint')?.c !== shade) return; } catch { return; } location.reload(); }
 function useTheme(id) { id = THEMES[id] ? id : ''; if (id === themeId) return; themeId = id; const t = THEMES[id], st = document.documentElement.style; st.setProperty('--violet', t[1]); st.setProperty('--deep', t[2]); st.setProperty('--rose', t[3]); tint(edge); }
 // 글자를 꾹 눌러도 메뉴가 뜨지 않게 한다 (입력칸은 붙여 넣어야 하므로 제외)
 document.addEventListener('contextmenu', e => { if (!e.target.closest?.('input,textarea,a[href]') && matchMedia('(pointer:coarse)').matches) e.preventDefault(); });
@@ -302,9 +310,9 @@ function around(songs, pos) {
 }
 function viewer(code, screen) {
   if (!screen) store.set('praise.last', '/' + code);
-  let look = NOLOOK, songs = [], pos = startOf(0), waiting = true, timer, typed = '', typedAt = 0, ch = null, onKeyOf = () => {}, near = 0, linked = false;
+  let look = { ...NOLOOK, theme: lastTint?.th || '' }, songs = [], pos = startOf(0), waiting = true, timer, typed = '', typedAt = 0, ch = null, onKeyOf = () => {}, near = 0, linked = false;
   const isNear = () => Date.now() - near < 5000;
-  const take = d => { waiting = false; songs = d.songs; pos = d.pos; look = { ...NOLOOK, ...d.look }; draw(); primeFont(songs, look); };
+  const take = d => { waiting = false; songs = d.songs; pos = d.pos; look = { ...NOLOOK, ...d.look }; draw(); primeFont(songs, look); if (!screen) matchBar(); };
   const pref = store.get('praise.view') || { scale: 1, light: false };
   const bg = BG.layer(id => `/api/rooms/${code}/bg/${id}`, screen); // 카메라 배경은 회중 화면에서만 켠다
   // 전체 화면: 메뉴를 모두 감추고, 되는 기기에서는 브라우저까지 감춘다. 화면을 누르면 돌아온다.
@@ -432,7 +440,7 @@ function dragRow(e, ul, scroller, done) {
 /* ---------- 싱크보드 ---------- */
 const CUES = ['후렴 한 번 더', '한 번 더', '간주', '엔딩', '처음부터', '다음 곡', '반주만', '반주 없이', '작게', '크게', '한 키 올려서', '기도', '멈춤'];
 function board(code) {
-  tint('deep');
+  useTheme(lastTint?.th); tint('deep');
   const key = roomKey(); // 있으면 인도자, 없으면 연주자(보기만)
   store.set('praise.last', `/${code}/board` + (key ? '?k=' + key : ''));
   document.title = (key ? '찬양 인도자 ' : '싱크보드 ') + code;
@@ -506,7 +514,7 @@ function board(code) {
   setInterval(tick, 250); draw(); keepAwake();
   connect(code, 'board', {
     line: ok => lost.hidden = ok, wait: () => { if (!songs.length) { waiting = true; draw(); } },
-    state: d => { waiting = false; songs = d.songs; pos = d.pos; useLook({ ...NOLOOK, ...d.look }); padKey = ''; draw(); takeCues(d.look?.cues); }, pos: d => { pos = d; draw(); },
+    state: d => { waiting = false; songs = d.songs; pos = d.pos; useLook({ ...NOLOOK, ...d.look }); padKey = ''; draw(); takeCues(d.look?.cues); matchBar(); }, pos: d => { pos = d; draw(); },
     cues: d => takeCues(d),
     sig: d => { const isNew = d.text && d.id !== sig?.id; sig = d.text ? { ...d, at: Date.now() - d.ago } : null; if (isNew && d.ago < FRESH && !key) navigator.vibrate?.([120, 60, 120]); tick(); if (isNew && d.ago < FRESH) { say.classList.remove('pop'); void say.offsetWidth; say.classList.add('pop'); } }
   });

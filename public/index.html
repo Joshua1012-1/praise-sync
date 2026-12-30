@@ -25,6 +25,10 @@
   var l = document.createElement('link'); l.rel = 'manifest'; l.href = m ? '/app.webmanifest?s=' + encodeURIComponent(location.pathname) + (k ? '&k=' + k : '') : '/manifest.webmanifest'; document.head.appendChild(l);
 })();
 </script>
+<script>
+// 지난번 화면 색으로 처음부터 연다 (아이폰 상태 표시줄 색)
+try { var x = JSON.parse(localStorage.getItem('praise.tint')); if (x && x.p === location.pathname && /^#[0-9a-f]{6}$/i.test(x.c)) { document.documentElement.style.setProperty('--edge', x.c); document.querySelector('meta[name=theme-color]').content = x.c; } } catch (e) {}
+</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/style.css">
