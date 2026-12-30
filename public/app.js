@@ -168,13 +168,6 @@ function step(songs, p, d) {
   }
   return null;
 }
-function nextText(songs, p) {
-  const n = step(songs, p, 1);
-  if (!n) return '마지막 페이지';
-  if (p.wait || n.song !== clampPos(songs, p).song) return '다음 곡: ' + titleOf(songs[n.song]);
-  const g = pagesOf(songs[n.song])[n.page];
-  return '다음: ' + (g.lines[0] || g.label);
-}
 // 회중 화면과 똑같은 16:9 무대. 자막의 미리보기도 이것을 써서 보이는 대로 나간다.
 const modeOf = p => p.wait ? 'wait' : p.title ? 'title' : '';
 function waitText(w) { const d = new Date(); return [w?.title || `${d.getMonth() + 1}월 ${d.getDate()}일 예배`, w?.sub || '']; }
@@ -296,6 +289,15 @@ function home() {
 }
 
 /* ---------- 팀원 화면 ---------- */
+// 싱어 화면에 흐리게 미리 보여 줄 앞뒤 두 줄. 곡이 끝나면 다음 곡 제목이 나온다
+function around(songs, pos) {
+  const p = clampPos(songs, pos), n = pagesOf(songs[p.song]), before = [], after = [];
+  if (p.wait) return { before, after: songs[p.song] ? ['다음 곡: ' + titleOf(songs[p.song]).replace(/\s*\n\s*/g, ' ')] : after };
+  if (!p.title) for (let i = p.page - 1; i >= 0 && before.length < 2; i--) before.unshift(...n[i].lines);
+  for (let i = p.title ? 0 : p.page + 1; i < n.length && after.length < 2; i++) after.push(...n[i].lines);
+  if (after.length < 2) { const q = songs.slice(p.song + 1).find(s => pagesOf(s).length); if (q) after.push('다음 곡: ' + titleOf(q).replace(/\s*\n\s*/g, ' ') + (q.key ? ` (${q.key})` : '')); }
+  return { before: before.slice(-2), after: after.slice(0, 2) };
+}
 function viewer(code, screen) {
   if (!screen) store.set('praise.last', '/' + code);
   let look = NOLOOK, songs = [], pos = startOf(0), waiting = true, timer, typed = '', typedAt = 0, ch = null, onKeyOf = () => {}, near = 0, linked = false;
@@ -316,8 +318,8 @@ function viewer(code, screen) {
   const bgBtn = h('button', { onclick: () => { pref.nobg = !pref.nobg; save(); } });
   const lost = h('div', { className: 'lost', hidden: true }, '연결이 끊겼어요. 다시 연결하는 중…');
   const st = screen ? stage(bg) : null; // 회중 화면은 항상 16:9
-  const name = h('b'), num = h('span'), box = st ? st.box : h('div', { className: 'fit' }), next = h('div', { className: 'nextup' });
-  const fade = fader([box]); let seen = null;
+  const name = h('b'), num = h('span'), box = st ? st.box : h('div', { className: 'fit' }), before = h('div', { className: 'ctx' }), after = h('div', { className: 'ctx' }), lane = h('div', { className: 'lane' }, st ? null : [before, box, after]);
+  const fade = fader(st ? [box] : [box, before, after]); let seen = null;
   const root = h('main', { className: 'view' + (screen ? ' clean screen' : '') });
   const save = () => { store.set('praise.view', pref); draw(); };
   const size = d => { pref.scale = Math.max(.5, Math.min(2.5, +(pref.scale + d).toFixed(2))); save(); };
@@ -325,7 +327,17 @@ function viewer(code, screen) {
   const tools = h('div', { className: 'tools', onclick: e => e.stopPropagation() },
     h('button', { 'aria-label': '글자 작게', onclick: () => size(-.1) }, '가−'), h('button', { 'aria-label': '글자 크게', onclick: () => size(.1) }, '가+'), theme, bgBtn,
     h('button', { className: 'full', onclick: goFull }, '전체 화면'));
-  if (st) root.append(st.el); else root.append(bg.el, lost, h('div', { className: 'meta' }, name, num), box, next, tools);
+  if (st) root.append(st.el); else root.append(bg.el, lost, h('div', { className: 'meta' }, name, num), lane, tools);
+  // 지금 가사는 늘 한가운데, 앞뒤 두 줄은 그 바로 위아래에 흐리게
+  const room = () => { const R = Math.round(Math.max(46, Math.min(96, lane.clientHeight * .17))); box.style.inset = `${R}px 0`; return R; };
+  function hem(R, s, c) {
+    const L = lane.getBoundingClientRect(), t = [...box.querySelectorAll(':scope>div:not(.cover)>span,.cover b,.cover small')].map(e => e.getBoundingClientRect()).filter(q => q.height), mid = L.height / 2, top = t.length ? Math.min(...t.map(q => q.top)) - L.top : mid, end = t.length ? Math.max(...t.map(q => q.bottom)) - L.top : mid;
+    const now = parseFloat(getComputedStyle(box.querySelector('.cover b') || box.firstChild || box).fontSize), size = Math.min(now * .62, (R - 12) / 2.7, 34);
+    for (const [el, lines, up] of [[before, c.before, 1], [after, c.after, 0]]) {
+      face(el, s); el.replaceChildren(...lines.map(x => h('span', {}, x))); if (!lines.length) continue; el.style.fontSize = size + 'px'; const w = Math.max(...[...el.children].map(e => e.scrollWidth)); if (w > L.width) el.style.fontSize = Math.max(13, size * L.width / w * .98) + 'px';
+      el.style.top = up ? '' : end + 10 + 'px'; el.style.bottom = up ? L.height - top + 10 + 'px' : '';
+    }
+  }
   if (screen) {
     BG.cam.main = true;
     // 휴대폰 카메라는 키가 있어야 받는다: 주소에 붙은 키, 또는 같은 브라우저의 자막 화면
@@ -354,7 +366,7 @@ function viewer(code, screen) {
     });
   } else root.addEventListener('click', () => { if (root.classList.contains('clean')) unFull(); });
   app.replaceChildren(root);
-  const msg = t => { name.textContent = '방 번호 ' + code; num.textContent = next.textContent = ''; if (st) st.title.textContent = ''; box.replaceChildren(h('div', { style: `font-size:${st ? '3cqw' : '20px'};font-weight:500` }, ...t.map(x => h('span', {}, x)))); };
+  const msg = t => { name.textContent = '방 번호 ' + code; num.textContent = ''; before.replaceChildren(); after.replaceChildren(); if (st) st.title.textContent = ''; box.replaceChildren(h('div', { style: `font-size:${st ? '3cqw' : '20px'};font-weight:500` }, ...t.map(x => h('span', {}, x)))); };
   function draw() {
     useLook(look); const base = sceneBg(songs[clampPos(songs, pos).song], look, pos.wait), [wantBg0, dim, only0, cut] = screen ? airBg(base, pos, look) : base, wantBg = !screen && wantBg0 === 'cam' ? '' : wantBg0, show = !waiting && wantBg && (screen || !pref.nobg);
     const sk = waiting ? null : songKey(songs, pos), ms = look.trans ?? 900; BG.ms = sk !== null && seen !== null && sk !== seen ? ms : 600; if (sk !== null) seen = sk;
@@ -364,15 +376,16 @@ function viewer(code, screen) {
     const fadeIn = st ? () => {} : fade.next(sk, [pos.page, pos.title, pos.blank].join(), Math.min(ms, 500)); // 싱어 화면은 가사를 늦게 보지 않게 짧게
     if (pos.wait) {
       if (st) return st.draw(songs[0], 0, look, false, pos.black, 'wait');
-      name.textContent = '예배 전'; num.textContent = ''; next.textContent = songs.length ? nextText(songs, pos) : ''; drawCover(box, 'wait', null, look, only); return fadeIn();
+      name.textContent = '예배 전'; num.textContent = ''; const R = room(); box.classList.remove('off'); drawCover(box, 'wait', null, look, only); hem(R, null, only ? { before: [], after: [] } : around(songs, pos)); return fadeIn();
     }
     if (!songs.some(s => pagesOf(s).length)) return msg(['아직 등록된 가사가 없어요.']);
     const p = clampPos(songs, pos), s = songs[p.song], n = pagesOf(s);
     if (st) return st.draw(s, p.page, look, p.blank, p.black, modeOf(p));
     name.textContent = titleOf(s) + (s.key ? ` (${s.key})` : '');
     num.textContent = p.title ? '' : n.length ? [n[p.page].label, `${p.page + 1}/${n.length}`].filter(Boolean).join('  ') : '';
-    next.textContent = nextText(songs, p);
-    if (p.blank) box.replaceChildren(); else if (p.title) drawCover(box, 'title', s, look); else fit(box, s, p.page, pref.scale);
+    const R = room(); box.classList.toggle('off', !!p.blank); // 회중 화면에서 가사를 숨겨도 싱어에게는 흐리게 남긴다
+    if (p.title) drawCover(box, 'title', s, look); else fit(box, s, p.page, pref.scale);
+    hem(R, s, around(songs, p));
     fadeIn();
   }
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(draw, 80); });

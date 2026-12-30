@@ -510,3 +510,8 @@ body{--foot:0px!important}
 #toast{pointer-events:none}#toast button{pointer-events:auto}
 body:has(.view:not(.screen)) #toast,body:has(.view.clean:not(.screen)) #toast{bottom:auto;top:max(12px,var(--st))}
 body:has(.sb) #toast{bottom:auto;top:calc(max(20px,var(--st)) + 48px)}
+
+/* 싱어 화면: 지금 가사는 한가운데, 앞뒤 두 줄은 흐리게 */
+.lane{flex:1;min-height:0;overflow:hidden}.lane .fit{position:absolute}.lane .fit>div{--v:center;--h:center}.lane .fit.off>div{opacity:.4}
+.ctx{position:absolute;left:0;right:0;text-align:center;font-family:var(--lyric);font-weight:var(--lyricw);line-height:1.35;pointer-events:none}.ctx span{display:block;opacity:.55;white-space:nowrap;width:max-content;max-width:100%;margin:0 auto;overflow:hidden;text-overflow:ellipsis}
+.view.onbg .ctx span{opacity:.7}.view.onbg .ctx{text-shadow:0 0 .12em #000c,0 .03em .3em #000b}
