@@ -323,16 +323,17 @@ function viewer(code, screen) {
   const root = h('main', { className: 'view' + (screen ? ' clean screen' : '') });
   const save = () => { store.set('praise.view', pref); draw(); };
   const size = d => { pref.scale = Math.max(.5, Math.min(2.5, +(pref.scale + d).toFixed(2))); save(); };
+  const CTX = [.55, 1.45], ctxSize = d => { const was = pref.ctx || 1; pref.ctx = Math.max(CTX[0], Math.min(CTX[1], +(was + d).toFixed(2))); if (pref.ctx === was) return toast(d > 0 ? '다음 가사는 지금 가사보다 크게 할 수 없어요.' : '더 작게 할 수 없어요.'); save(); };
   const theme = h('button', { onclick: () => { pref.light = !pref.light; save(); } });
   const tools = h('div', { className: 'tools', onclick: e => e.stopPropagation() },
-    h('button', { 'aria-label': '글자 작게', onclick: () => size(-.1) }, '가−'), h('button', { 'aria-label': '글자 크게', onclick: () => size(.1) }, '가+'), theme, bgBtn,
+    h('button', { 'aria-label': '글자 작게', onclick: () => size(-.1) }, '가−'), h('button', { 'aria-label': '글자 크게', onclick: () => size(.1) }, '가+'), h('button', { 'aria-label': '다음 가사 작게', onclick: () => ctxSize(-.15) }, '다음 가−'), h('button', { 'aria-label': '다음 가사 크게', onclick: () => ctxSize(.15) }, '다음 가+'), theme, bgBtn,
     h('button', { className: 'full', onclick: goFull }, '전체 화면'));
   if (st) root.append(st.el); else root.append(bg.el, lost, h('div', { className: 'meta' }, name, num), lane, tools);
   // 지금 가사는 늘 한가운데, 앞뒤 두 줄은 그 바로 위아래에 흐리게
-  const room = () => { const R = Math.round(Math.max(46, Math.min(96, lane.clientHeight * .17))); box.style.inset = `${R}px 0`; return R; };
+  const room = () => { const c = pref.ctx || 1, R = Math.round(Math.max(40, Math.min(96 * c, lane.clientHeight * .17 * c))); box.style.inset = `${R}px 0`; return R; };
   function hem(R, s, c) {
     const L = lane.getBoundingClientRect(), t = [...box.querySelectorAll(':scope>div:not(.cover)>span,.cover b,.cover small')].map(e => e.getBoundingClientRect()).filter(q => q.height), mid = L.height / 2, top = t.length ? Math.min(...t.map(q => q.top)) - L.top : mid, end = t.length ? Math.max(...t.map(q => q.bottom)) - L.top : mid;
-    const now = parseFloat(getComputedStyle(box.querySelector('.cover b') || box.firstChild || box).fontSize), size = Math.min(now * .62, (R - 12) / 2.7, 34);
+    const now = parseFloat(getComputedStyle(box.querySelector('.cover b') || box.firstChild || box).fontSize), k = pref.ctx || 1, size = Math.min(now * .9, now * .62 * k, (R - 12) / 2.7, 34 * k); // 앞뒤 가사는 언제나 지금 가사보다 작다
     for (const [el, lines, up] of [[before, c.before, 1], [after, c.after, 0]]) {
       face(el, s); el.replaceChildren(...lines.map(x => h('span', {}, x))); if (!lines.length) continue; el.style.fontSize = size + 'px'; const w = Math.max(...[...el.children].map(e => e.scrollWidth)); if (w > L.width) el.style.fontSize = Math.max(13, size * L.width / w * .98) + 'px';
       el.style.top = up ? '' : end + 10 + 'px'; el.style.bottom = up ? L.height - top + 10 + 'px' : '';
