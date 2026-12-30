@@ -289,13 +289,15 @@ function home() {
 }
 
 /* ---------- 팀원 화면 ---------- */
+// 싱어 화면의 가사 줄: [글, 구간 이름]. 이름은 1절·후렴이 시작되는 첫 줄에만 붙는다
+const linesOf = (n, i) => { const g = n[i]; return !g ? [] : g.lines.length ? g.lines.map((t, k) => [t, !k && (!i || n[i - 1].label !== g.label) && g.label || '']) : g.label ? [[g.label, '']] : []; };
 // 싱어 화면에 흐리게 미리 보여 줄 앞뒤 두 줄. 곡이 끝나면 다음 곡 제목이 나온다
 function around(songs, pos) {
   const p = clampPos(songs, pos), n = pagesOf(songs[p.song]), before = [], after = [];
-  if (p.wait) return { before, after: songs[p.song] ? ['다음 곡: ' + titleOf(songs[p.song]).replace(/\s*\n\s*/g, ' ')] : after };
-  if (!p.title) for (let i = p.page - 1; i >= 0 && before.length < 2; i--) before.unshift(...n[i].lines);
-  for (let i = p.title ? 0 : p.page + 1; i < n.length && after.length < 2; i++) after.push(...n[i].lines);
-  if (after.length < 2) { const q = songs.slice(p.song + 1).find(s => pagesOf(s).length); if (q) after.push('다음 곡: ' + titleOf(q).replace(/\s*\n\s*/g, ' ') + (q.key ? ` (${q.key})` : '')); }
+  if (p.wait) return { before, after: songs[p.song] ? [['다음 곡: ' + titleOf(songs[p.song]).replace(/\s*\n\s*/g, ' ')]] : after };
+  if (!p.title) for (let i = p.page - 1; i >= 0 && before.length < 2; i--) before.unshift(...linesOf(n, i));
+  for (let i = p.title ? 0 : p.page + 1; i < n.length && after.length < 2; i++) after.push(...linesOf(n, i));
+  if (after.length < 2) { const q = songs.slice(p.song + 1).find(s => pagesOf(s).length); if (q) after.push(['다음 곡: ' + titleOf(q).replace(/\s*\n\s*/g, ' ') + (q.key ? ` (${q.key})` : '')]); }
   return { before: before.slice(-2), after: after.slice(0, 2) };
 }
 function viewer(code, screen) {
@@ -309,8 +311,8 @@ function viewer(code, screen) {
   const page = document.documentElement, fsOn = page.requestFullscreen || page.webkitRequestFullscreen, fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   function goFull() {
     root.classList.add('clean'); draw();
-    if (fsOn) { try { Promise.resolve(fsOn.call(page)).catch(() => {}); } catch {} return toast('화면을 누르면 메뉴가 다시 나와요.'); }
-    if (navigator.standalone) return toast('화면을 누르면 메뉴가 나와요. 옆으로 눕히면 시계도 사라집니다.');
+    if (fsOn) { try { Promise.resolve(fsOn.call(page)).then(() => phone && window.screen.orientation?.lock?.('landscape')).catch(() => {}); } catch {} return toast('화면을 누르면 메뉴가 다시 나와요.'); }
+    if (navigator.standalone) return toast('화면을 누르면 메뉴가 다시 나와요.');
     toast('주소창까지 없애려면 홈 화면에 추가하세요.', '방법 보기', install);
   }
   const unFull = () => { root.classList.remove('clean'); if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); draw(); };
@@ -337,14 +339,17 @@ function viewer(code, screen) {
   // 두 크기는 따로 움직인다: 하나를 키워도 다른 하나는 그대로고, 화면이 다 차면 더 키우지 않는다.
   let eff = { A: 0, B: 0 }, laid = '';
   function compose(cur, c, src, s) {
-    const W = lane.clientWidth, H = lane.clientHeight; if (!W || !H) return; const fid = face(box, src), k = JSON.stringify([cur, c, W, H, pref.now, pref.next, fid, fontId(s), fontEpoch]); if (k === laid && box.firstChild) return; laid = k;
-    const now = h('div', { className: 'cur' }, cur.map(([t, m]) => h('span', m === 1 ? {} : { style: `font-size:${m}em` }, t))); box.replaceChildren(h('div', {}, now));
-    const put = (el, lines) => { face(el, s); el.replaceChildren(...lines.map(x => h('span', {}, x))); }; put(before, c.before); put(after, c.after);
+    const W0 = lane.clientWidth, H = lane.clientHeight; if (!W0 || !H) return;
+    // 구간 이름(1절, 후렴) 자리: 가사가 가운데에 있도록 양쪽에 똑같이 비워 둔다. 한 곡 안에서는 늘 같은 너비
+    const tf = Math.round(Math.max(15, Math.min(28, H * .07))), wide = t => Math.min(5, [...t].reduce((a, x) => a + (/[\x00-\x7f]/.test(x) ? .6 : 1), 0)), most = Math.max(0, ...(s && !pos.title && !pos.wait || c.after.some(x => x[1]) ? pagesOf(s) : []).map(g => wide(g.label || ''))), col = most ? Math.ceil(tf * (most + .7)) : 0, W = W0 - col * 2;
+    const line = ([t, , tag]) => tag ? [h('i', { className: 'tag' }, h('em', {}, tag)), t] : [t]; lane.style.setProperty('--col', col + 'px'); lane.style.setProperty('--tf', tf + 'px'); const fid = face(box, src), k = JSON.stringify([cur, c, W, H, col, pref.now, pref.next, fid, fontId(s), fontEpoch]); if (k === laid && box.firstChild) return; laid = k;
+    const now = h('div', { className: 'cur' }, cur.map(x => h('span', x[1] === 1 ? {} : { style: `font-size:${x[1]}em` }, ...line(x)))); box.replaceChildren(h('div', {}, now));
+    const put = (el, lines) => { face(el, s); el.replaceChildren(...lines.map(([t, tag]) => h('span', {}, ...line([t, 1, tag])))); }; put(before, c.before); put(after, c.after);
     let A = 0, B = 0; const some = () => before.firstChild || after.firstChild, gap = () => some() ? B * .45 + 4 : 0;
     const fits = (a, b) => { A = a; B = b; now.style.fontSize = a + 'px'; before.style.fontSize = after.style.fontSize = b + 'px'; return now.scrollWidth <= W + 1 && before.scrollWidth <= W + 1 && after.scrollWidth <= W + 1 && now.offsetHeight / 2 + gap() + Math.max(before.offsetHeight, after.offsetHeight) <= H / 2; };
     let lo = 13, hi = Math.min(W / 5, H / 3); for (let i = 0; i < 9; i++) { const x = (lo + hi) / 2; fits(x, x * .62) ? lo = x : hi = x; }
     // 줄을 나누지 않아도 크기가 비슷하면 나누지 않는 쪽이 읽기 좋다
-    now.classList.add('one'); fits(20, 12); const flat = 20 * W / Math.max(1, now.scrollWidth === now.clientWidth ? Math.max(...[...now.children].map(e => e.getBoundingClientRect().width)) : now.scrollWidth) * .985; now.classList.remove('one');
+    now.classList.add('one'); fits(20, 12); const flat = 20 * W / Math.max(1, now.scrollWidth === now.clientWidth ? Math.max(...[...now.children].map(e => e.offsetWidth)) : now.scrollWidth) * .985; now.classList.remove('one');
     const base = flat < lo && flat >= lo * .8 && fits(flat, flat * .62) ? flat : lo;
     let a = base * (pref.now || 1), b = Math.min(base * .62 * (pref.next || 1), a * .9), cut = false;
     // 이 페이지에서 넘치면 흐린 가사부터 줄이고, 그래도 모자랄 때만 지금 가사를 줄인다
@@ -380,7 +385,10 @@ function viewer(code, screen) {
   } else root.addEventListener('click', () => { if (root.classList.contains('clean')) unFull(); });
   app.replaceChildren(root);
   const msg = t => { name.textContent = '방 번호 ' + code; num.textContent = ''; laid = ''; before.replaceChildren(); after.replaceChildren(); if (st) st.title.textContent = ''; box.replaceChildren(h('div', { style: `font-size:${st ? '3cqw' : '20px'};font-weight:500` }, ...t.map(x => h('span', {}, x)))); };
+  // 스마트폰은 언제나 가로 화면: 세로로 들고 있거나 회전 잠금이 켜져 있으면 화면을 옆으로 눕혀 그린다. 태블릿은 돌리는 대로 둔다
+  const phone = !screen && matchMedia('(pointer:coarse)').matches && Math.min(window.screen.width, window.screen.height) < 600;
   function draw() {
+    if (phone) page.classList.toggle('laid', innerHeight > innerWidth);
     useLook(look); const base = sceneBg(songs[clampPos(songs, pos).song], look, pos.wait), [wantBg0, dim, only0, cut] = screen ? airBg(base, pos, look) : base, wantBg = !screen && wantBg0 === 'cam' ? '' : wantBg0, show = !waiting && wantBg && (screen || !pref.nobg);
     const sk = waiting ? null : songKey(songs, pos), ms = look.trans ?? 900; BG.ms = sk !== null && seen !== null && sk !== seen ? ms : 600; if (sk !== null) seen = sk;
     const only = only0 && !!show; bg.set(show ? wantBg : '', dim, false, cut); BG.ms = 600; root.classList.toggle('whole', only && !screen); root.classList.toggle('onbg', !!show); bgBtn.hidden = !wantBg; bgBtn.textContent = pref.nobg ? '배경 켜기' : '배경 끄기'; theme.hidden = !!show;
@@ -397,7 +405,7 @@ function viewer(code, screen) {
     name.textContent = titleOf(s) + (s.key ? ` (${s.key})` : '');
     num.textContent = p.title ? '' : n.length ? [n[p.page].label, `${p.page + 1}/${n.length}`].filter(Boolean).join('  ') : '';
     box.classList.toggle('off', !!p.blank); // 회중 화면에서 가사를 숨겨도 싱어에게는 흐리게 남긴다
-    compose(p.title ? [...titleOf(s).split('\n').map(t => [t, 1]), ...(s.sub ? s.sub.split('\n').map(t => [t, .55]) : [])] : (n[p.page]?.lines || []).map(t => [t, 1]), around(songs, p), p.title && look.tt?.font ? look.tt : s, s);
+    compose(p.title ? [...titleOf(s).split('\n').map(t => [t, 1]), ...(s.sub ? s.sub.split('\n').map(t => [t, .55]) : [])] : linesOf(n, p.page).map(([t, tag]) => [t, 1, tag]), around(songs, p), p.title && look.tt?.font ? look.tt : s, s);
     fadeIn();
   }
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(draw, 80); });

@@ -520,3 +520,12 @@ body:has(.sb) #toast{bottom:auto;top:calc(max(20px,var(--st)) + 48px)}
 /* 버튼은 한 줄로 낮게 */
 .view .tools{flex-wrap:nowrap;gap:6px;padding-top:6px}.view .tools button{flex:1 1 0;max-width:120px;min-width:0;min-height:44px;height:44px;padding:0 3px;font-size:14px;line-height:1.15;word-break:keep-all}
 .nb{white-space:nowrap}
+/* 가사 왼쪽의 구간 이름. 너비 0인 자리에 매달아 가사는 그대로 가운데에 있다 */
+.lane .cur{width:calc(100% - var(--col,0px)*2);margin-inline:auto}.lane>.ctx{left:var(--col,0);right:var(--col,0)}
+.tag{display:inline-block;position:relative;width:0;height:.72em;font-style:normal;vertical-align:baseline}
+.tag em{position:absolute;right:.55em;top:50%;transform:translateY(-50%);font:700 var(--tf,18px)/1.1 "IBM Plex Sans KR",system-ui,sans-serif;letter-spacing:0;white-space:nowrap;max-width:5.1em;overflow:hidden;text-overflow:ellipsis;color:var(--rose)}
+.view.light .tag em{color:color-mix(in srgb,var(--rose) 50%,#4a0f2a)}
+/* 스마트폰 싱어 화면은 언제나 가로. 세로로 들면 시계 방향으로 눕혀 그린다 (휴대폰 윗부분이 왼쪽) */
+html.laid:not(.ios-app){--H:100vh;--H:100dvh}
+html.laid .view:not(.screen):not(.none){inset:auto;top:0;left:100vw;width:var(--H);height:100vw;transform-origin:0 0;transform:rotate(90deg);padding:max(8px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)) max(14px,var(--st))}
+html.laid body:has(.view:not(.screen)) #toast{top:50%;bottom:auto;left:calc(100vw - 10px);transform-origin:0 0;transform:rotate(90deg) translateX(-50%);max-width:88vh}
