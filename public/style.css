@@ -504,3 +504,9 @@ body{--foot:0px!important}
 .sb.lead header .editbtn{position:absolute;right:0;top:50%;transform:translateY(-50%);min-height:40px;padding:0 16px;margin:0;font-size:15px}.sb.lead header .editbtn.on{background:var(--cue);color:#0c0c0c;border-color:var(--cue)}
 /* 아이폰 홈 화면 앱: 맨 위 색 띠(#edge, 12px)가 내용을 덮지 않게 그 아래에서 시작한다 */
 .ios-app .sb,.ios-app .sb.lead,.ios-app .view:not(.screen),.ios-app .view.clean{padding-top:max(20px,var(--st))}
+
+.ios-app:has(.view) #edge,.ios-app:has(.sb) #edge{height:4px}
+/* 안내 팝업: 휴대폰 화면(싱어, 연주자, 인도자)에서는 위에 띄워 아래 버튼을 가리지 않는다. 팝업 뒤의 버튼도 눌린다 */
+#toast{pointer-events:none}#toast button{pointer-events:auto}
+body:has(.view:not(.screen)) #toast,body:has(.view.clean:not(.screen)) #toast{bottom:auto;top:max(12px,var(--st))}
+body:has(.sb) #toast{bottom:auto;top:calc(max(20px,var(--st)) + 48px)}

@@ -30,10 +30,12 @@ function toast(msg, act, fn) {
 
 /* ---------- 홈 화면 앱 ---------- */
 if ('serviceWorker' in navigator) {
-  const had = !!navigator.serviceWorker.controller, t0 = Date.now(); let done = false;
+  const had = !!navigator.serviceWorker.controller, t0 = Date.now(); let done = false, late = false;
   navigator.serviceWorker.register('/sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
   // 새 버전이 오면 첫 화면이거나 방금 연 때만 바로 바꾼다. 예배 진행 중에는 건드리지 않는다.
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || done) return; const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName); if (!typing && (location.pathname === '/' || Date.now() - t0 < 8000)) { done = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || done) return; const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName); if (!typing && (location.pathname === '/' || Date.now() - t0 < 8000)) { done = true; location.reload(); } else late = true; });
+  // 켜 둔 채 지내던 싱어·연주자·인도자 화면은, 다른 앱에 다녀오거나 잠금을 푼 순간에 새 버전으로 바꾼다
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && late && !done && /^\/\d{5}(\/board)?$/.test(location.pathname) && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { done = true; location.reload(); } });
 }
 // iOS 26부터는 맨 위에 불투명한 고정 띠가 없으면 시스템이 상단을 흐리게 덮는다
 if (navigator.standalone) document.documentElement.classList.add('ios-app');
