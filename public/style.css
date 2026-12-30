@@ -397,7 +397,7 @@ body{--foot:0px!important}
 .tile b{position:absolute;left:0;top:0;background:#000b;padding:0 8px;font-size:15px;line-height:1.5;border-radius:0 0 6px 0}.tile b:empty{display:none}.tile span{position:absolute;left:0;right:0;bottom:0;background:#000a;font-size:12px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;text-align:left}
 .tile[aria-pressed=true]{box-shadow:0 0 0 4px #e5122d}.tile[aria-pressed=true] b{background:#e5122d}
 .camera{position:fixed!important;inset:0 0 auto;height:var(--H,100dvh);background:#000;color:#fff;overflow:hidden}.camera video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.camera video.mirror{transform:scaleX(-1)}
-.camera.onair::after{content:'';position:absolute;inset:0;border:10px solid #e5122d;pointer-events:none}
+
 .tally{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(16px,var(--st));font-size:22px;font-weight:700;background:#000a;border-radius:6px;padding:4px 14px}.tally:empty{display:none}.onair .tally{background:#e5122d}
 .turn{position:absolute;left:50%;top:40%;transform:translateX(-50%);background:#fff;color:#111;border-radius:6px;padding:8px 18px;font-size:20px;font-weight:700;white-space:nowrap}.turn[hidden]{display:none}
 .cbar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#000b;padding:10px max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}.cbar .cmsg{flex:1 1 260px;margin:0}.cbar label{display:flex;align-items:center;gap:8px;white-space:nowrap}.cbar input,.cbar select{margin:0;width:150px}.cbtn{display:flex;gap:8px}.cbtn [hidden]{display:none}.cbtn button{white-space:nowrap}
@@ -459,7 +459,7 @@ body{--foot:0px!important}
 .bar .pc,.bar .acts button{white-space:nowrap}
 
 /* 카메라 절전 모드 */
-.slp{position:absolute;inset:0;z-index:5;background:#000;display:grid;place-items:center;touch-action:manipulation}.camera.asleep>video{display:none}.camera.asleep::after{display:none}
+.slp{position:absolute;inset:0;z-index:5;background:#000;display:grid;place-items:center;touch-action:manipulation}.camera.asleep .cframe{display:none}
 .slphint{margin:0;padding:0 24px;text-align:center;font-size:17px;color:#999;opacity:0;transition:opacity .6s}.slphint.on{opacity:1}
 .slpstate{position:absolute;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom));text-align:center;font-size:14px;color:#3a3a3a}.slpstate.oncam{color:#8f1a28}.slpstate.bad{color:#ffb020;font-size:18px;font-weight:700}
 
@@ -479,3 +479,11 @@ body{--foot:0px!important}
 .inks{display:flex;flex-wrap:wrap;gap:8px}.inks button,.inks label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--edge2);border-radius:6px;font-size:15px;font-weight:600;background:var(--paper);cursor:pointer}.inks i{width:20px;height:20px;border-radius:50%;border:1px solid #0004}.inks [aria-pressed=true],.inks label.on{background:var(--violet);color:#fff}.inks input{width:30px;height:28px;min-height:0;padding:0;margin:0;border:0;background:none}
 .texts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.texts textarea{min-height:0;height:58px;resize:none;margin:0;padding:6px 10px;font-size:15px;line-height:1.4}.texts label{font-size:14px}
 .seg.two button{padding-inline:6px}
+
+/* 카메라: 영상과 빨간 테두리를 노치와 둥근 모서리 안쪽에 함께 둔다 */
+.camtab #edge{display:none!important}
+.camera{container-type:size}.cframe{--cw:calc(100cqw - 2*max(env(safe-area-inset-left),env(safe-area-inset-right)))}
+.cframe{position:absolute;inset:0;margin:auto;--ar:1.7778;width:min(var(--cw),calc(100cqh*var(--ar)));height:min(100cqh,calc(var(--cw)/var(--ar)));overflow:hidden}
+.camera.onair .cframe::after{content:'';position:absolute;inset:0;border:7px solid #e5122d;pointer-events:none}
+.cframe .tally{left:16px;top:16px}.cframe .tally:empty{display:none}
+@media(orientation:portrait){.cframe{margin-top:max(calc(var(--st) + 8px),calc((100cqh - var(--cw)/var(--ar))/2 - 60px))}}
