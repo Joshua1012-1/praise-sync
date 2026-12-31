@@ -1020,7 +1020,7 @@ function leader() {
   const V = {};
   {
     const e = (k, tag, p, ...kids) => V[k] = h(tag, p, ...kids);
-    e('chips', 'div', { className: 'chips' }); V.now = stage(liveBg); e('hid', 'div', { className: 'hid' }, '가사 숨김'); V.now.el.append(V.hid); e('pages', 'div', { className: 'pages' });
+    e('chips', 'div', { className: 'chips' }); V.now = stage(liveBg); e('hid', 'div', { className: 'hid' }, '검은 화면'); V.now.el.append(V.hid); e('pages', 'div', { className: 'pages' });
     e('cams', 'div', { className: 'cams', hidden: true });
     e('hide', 'button', { onclick: () => hideLyric() }); e('dark', 'button', { onclick: () => dark() }); e('before', 'button', { onclick: () => before() });
     e('root', 'div', { className: 'live' },
@@ -1106,7 +1106,7 @@ function leader() {
     const c = V.chips.children[p.song], left = V.chips.scrollLeft; if (c.offsetLeft < left || c.offsetLeft + c.offsetWidth > left + V.chips.clientWidth) V.chips.scrollLeft = c.offsetLeft - 20;
     // 지금 페이지가 목록 밖에 있으면 목록만 움직인다
     if (cur) { const a = V.pages.getBoundingClientRect(), g = cur.closest('.part'), c0 = cur.getBoundingClientRect(), b = { top: g.querySelector('.pg') === cur ? g.getBoundingClientRect().top : c0.top, bottom: c0.bottom }; if (b.top < a.top + 4) V.pages.scrollTop += b.top - a.top - 8; else if (b.bottom > a.bottom - 4) V.pages.scrollTop += Math.min(b.bottom - a.bottom + 8, b.top - a.top - 8); }
-    V.now.draw(s, p.page, S.look, p.blank, p.black, modeOf(p)); V.hid.hidden = (!p.blank || p.wait) && !p.black; V.hid.textContent = p.black ? '검은 화면' : '가사 숨김';
+    V.now.draw(s, p.page, S.look, p.blank, p.black, modeOf(p)); V.hid.hidden = !p.black; // 가사를 숨기면 회중 화면과 똑같이 배경만 보인다
     drawInfo();
 const key = t => PC ? ` (${t})` : '';
     V.before.setAttribute('aria-pressed', p.wait); V.before.textContent = '예배 전 화면' + key('W');
