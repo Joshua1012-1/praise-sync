@@ -570,7 +570,7 @@ function camera(code) {
     } catch (e) { stream = null; bad = e?.name === 'NotAllowedError' ? '카메라 사용이 막혀 있어요. 주소창의 설정에서 카메라를 허용하고 다시 눌러 주세요.' : '카메라를 켜지 못했어요. 다른 앱이 쓰고 있으면 닫고 다시 눌러 주세요.'; return draw(); }
     const t = stream.getVideoTracks()[0]; t.addEventListener('ended', () => { if (stream?.getVideoTracks()[0] === t) { if (document.hidden) stream = null; else start(); draw(); } });
     video.srcObject = stream; video.classList.toggle('mirror', !!pref.flip); video.play().catch(() => {}); keepAwake();
-    send ||= RTC.sender(code, key, pref.id, () => pref.name || '', { line: ok => { up = ok; draw(); }, fail: s => { bad = s === 403 ? '이 QR은 더 이상 쓸 수 없어요. 자막 화면에서 카메라 QR을 다시 찍어 주세요.' : s === 503 ? '카메라는 8대까지 연결할 수 있어요.' : ''; draw(); }, me: (m, air) => { me = m || me; on = air; bad = ''; draw(); }, quality: x => { q = x; draw(); }, flip: () => pref.flip, links: (n, k) => { links = n; eyes = k; draw(); } });
+    send ||= RTC.sender(code, key, pref.id, () => pref.name || '', { line: ok => { up = ok; draw(); }, fail: s => { bad = s === 403 ? '이 QR은 더 이상 쓸 수 없어요. 자막 화면에서 카메라 QR을 다시 찍어 주세요.' : s === 503 ? '카메라는 8대까지 연결할 수 있어요.' : ''; draw(); }, me: (m, air) => { me = m || me; on = air; bad = ''; draw(); }, quality: x => { q = x; draw(); }, flip: () => pref.flip, kick: () => { send?.stop(); send = null; stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; on = up = false; me = q = null; links = eyes = 0; zoomL.hidden = lens.hidden = true; if (!sleep.hidden) nap(false); root.classList.remove('bare'); bad = 'PC에서 이 카메라의 연결을 끊었어요. 다시 쓰려면 카메라 켜기를 누르세요.'; draw(); }, links: (n, k) => { links = n; eyes = k; draw(); } });
     send.use(t); const now = t.getSettings().deviceId, side = t.getSettings().facingMode; if (side) { pref.front = side === 'user'; save(); } const lensName = (d, i) => { const m = /^camera2? ?(\d+), facing (front|back)/i.exec(d.label); return m ? `${m[2].toLowerCase() === 'front' ? '앞' : '뒤'} 카메라 (${m[1]}번)` : d.label || `카메라 ${i + 1}`; }; const all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId); lens.replaceChildren(...all.map((d, i) => h('option', { value: d.deviceId, selected: d.deviceId === now }, lensName(d, i)))); lens.hidden = all.length < 2; await restore(); draw();
   }
   video.addEventListener('resize', draw); document.addEventListener('visibilitychange', () => { if (!document.hidden && send && (!stream || stream.getVideoTracks()[0].readyState === 'ended')) start(); });
@@ -1040,20 +1040,28 @@ function leader() {
     try { st = await navigator.mediaDevices.getDisplayMedia({ audio: false, video: { frameRate: { ideal: 30 }, width: { ideal: 1920 }, height: { ideal: 1080 } }, selfBrowserSurface: 'exclude' }); }
     catch (e) { return toast(e?.name === 'NotAllowedError' ? '창을 고르지 않았어요. 창 목록이 안 나왔다면 맥의 시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 녹음에서 이 브라우저를 켜 주세요.' : '이 브라우저에서는 창을 가져올 수 없어요.'); }
     const t = st.getVideoTracks()[0], nm = `창 ${++winNo}`; try { t.contentHint = 'motion'; } catch {}
-    const nop = () => {}, out = RTC.sender(S.code, S.ckey, RTC.rid(), () => nm, { line: nop, fail: s => { if (s === 503) { t.stop(); out.stop(); toast('카메라는 8대까지 연결할 수 있어요.'); } }, me: nop, links: nop }, true);
+    const nop = () => {}, out = RTC.sender(S.code, S.ckey, RTC.rid(), () => nm, { line: nop, fail: s => { if (s === 503) { t.stop(); out.stop(); toast('카메라는 8대까지 연결할 수 있어요.'); } }, kick: () => { t.stop(); out.stop(); }, me: nop, links: nop }, true);
     out.use(t); t.addEventListener('ended', () => { out.stop(); toast(`${nm} 가져오기를 멈췄어요.`); });
   }
   const addWinBtn = h('button', { className: 'tile add', id: 'addwin', onclick: () => addWin() }, '+ 화면 창', h('br'), '가져오기');
   const addCam = h('button', { className: 'tile add', onclick: () => { kind = 'cam'; share(); } }, '+ 스마트폰', h('br'), '웹캠 연결');
+  // 끊기: 실수로 닿아도 끊기지 않게 한 번 더 눌러야 한다
+  const offBtn = (key, t) => { let sure = 0; const x = h('button', { className: 'tilex', onclick: async () => {
+    if (!sure) { x.classList.add('sure'); x.textContent = '끊기?'; sure = setTimeout(() => { sure = 0; x.classList.remove('sure'); x.textContent = '×'; }, 3500); return; }
+    clearTimeout(sure); sure = 0; x.disabled = true; const nm = t.name.textContent.replace(/ 연결 중$/, ''), gone = !RTC.cams().some(c => 'p:' + c.id === key);
+    if (S.air === key) setAir(''); if (!gone && !await RTC.kick(key.slice(2))) { x.disabled = false; x.classList.remove('sure'); x.textContent = '×'; return toast('끊지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'); }
+    if (!gone) toast(`${nm} 연결을 끊었어요.`); drawLive();
+  } }, '×'); return x; };
   function drawCams() {
     const all = RTC.cams(), a = S.air || ''; V.cams.hidden = false;
     const want = [{ key: '', no: '0', name: '원래 배경' }, ...all.map(c => ({ key: 'p:' + c.id, no: c.n || '', name: c.name || `카메라 ${c.n || ''}`, id: c.id, live: c.live })), ...(PC || a === 'cam' ? [{ key: 'cam', no: '9', name: '이 PC 카메라' }] : [])];
     if (a.startsWith('p:') && !want.some(w => w.key === a)) want.push({ key: a, no: '', name: '연결 끊김', id: a.slice(2), live: false });
-    for (const [k, t] of tiles) if (!want.some(w => w.key === k)) { t.el.remove(); tiles.delete(k); }
+    for (const [k, t] of tiles) if (!want.some(w => w.key === k)) { t.box.remove(); tiles.delete(k); }
     want.forEach((w, i) => {
       let t = tiles.get(w.key);
-      if (!t) { t = { no: h('b'), name: h('span') }; t.v = w.id ? RTC.mirror(h('video', { muted: true, playsInline: true, autoplay: true, 'data-peer': w.id })) : h('div', { className: 'ph' }, w.key === 'cam' ? 'CAM' : ''); t.el = h('button', { className: 'tile', onclick: () => setAir(w.key) }, t.v, t.no, t.name); tiles.set(w.key, t); }
-      if (camRow.children[i] !== t.el) camRow.insertBefore(t.el, camRow.children[i] || null);
+      if (!t) { t = { no: h('b'), name: h('span') }; t.v = w.id ? RTC.mirror(h('video', { muted: true, playsInline: true, autoplay: true, 'data-peer': w.id })) : h('div', { className: 'ph' }, w.key === 'cam' ? 'CAM' : ''); t.el = h('button', { className: 'tile', onclick: () => setAir(w.key) }, t.v, t.no, t.name); t.box = w.id ? h('div', { className: 'tilebox' }, t.el, t.x = offBtn(w.key, t)) : t.el; tiles.set(w.key, t); }
+      if (t.x) t.x.setAttribute('aria-label', `${w.name} 연결 끊기`);
+      if (camRow.children[i] !== t.box) camRow.insertBefore(t.box, camRow.children[i] || null);
       t.no.textContent = w.no; t.name.textContent = w.id && !w.live && w.name !== '연결 끊김' ? w.name + ' 연결 중' : w.name; t.el.setAttribute('aria-pressed', a === w.key); t.el.title = PC && w.no !== '' ? `Shift+${w.no}` : '';
       if (w.id) { const s = RTC.stream(w.id); if (t.v.srcObject !== s || (s && t.v.paused)) { t.v.srcObject = null; t.v.srcObject = s; if (s) t.v.play().catch(() => {}); } }
     });

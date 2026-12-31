@@ -25,7 +25,7 @@ function peersOut(r) { const a = [...r.peers].map(([id, p]) => ({ id, ...p })); 
 const sigOut = r => r.sig ? { ...r.sig, at: undefined, ago: Date.now() - r.sig.at } : { text: '' };
 const count = code => { const a = [...(streams.get(code) || [])]; return { n: a.filter(s => s.role === 'view').length, screens: a.filter(s => s.role === 'screen').length, boards: a.filter(s => s.role === 'board').length }; };
 const dropImg = (r, id) => { const i = r.imgs.get(id); if (i) { imgTotal -= i.data.length; r.imgs.delete(id); } };
-const newRoom = key => ({ key, songs: [], pos: cleanPos(), look: cleanLook(), imgs: new Map(), peers: new Map(), camNo: new Map(), lib: new Map(), libSize: 0, rev: 0, touched: Date.now() });
+const newRoom = key => ({ key, songs: [], pos: cleanPos(), look: cleanLook(), imgs: new Map(), peers: new Map(), camNo: new Map(), kicked: new Set(), lib: new Map(), libSize: 0, rev: 0, touched: Date.now() });
 const between = (v, lo, hi, d) => Number.isInteger(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanCues = c => c && Array.isArray(c.list) ? { at: Number.isSafeInteger(c.at) && c.at > 0 ? Math.min(c.at, Date.now() + 864e5) : 0, list: c.list.map(x => str(x, 40).trim()).filter(Boolean).slice(0, 40) } : null; // 찬양 인도자가 직접 만든 멘트
 const newer = (a, b) => (b?.at || 0) > (a?.at || 0) ? b : a;
@@ -127,11 +127,17 @@ async function handle(req, res) {
       const b = await body(req), me = r.peers.get(b.from); if (!me) return json(res, 409, { error: 'peer' });
       if (typeof b.name === 'string') { me.name = str(b.name, 20).trim(); peersOut(r); return json(res, 200, { ok: true }); }
       if (typeof b.flip === 'boolean') { me.flip = b.flip; peersOut(r); return json(res, 200, { ok: true }); } // 좌우 반전: 받는 화면들이 휴대폰과 똑같이 뒤집는다
+      // PC에서 카메라 끊기: 휴대폰에 알리고 목록에서 뺀다. 휴대폰에서 '카메라 켜기'를 다시 누르기 전에는 저절로 붙지 않는다
+      if (typeof b.kick === 'string') {
+        if (me.kind !== 'eye' || !ID.test(b.kick)) return json(res, 403, { error: 'kind' }); const c = r.peers.get(b.kick); if (c && c.kind !== 'cam') return json(res, 403, { error: 'kind' });
+        if (r.kicked.size > 200) r.kicked.clear(); r.kicked.add(b.kick); if (c) { send(c.res, 'kick', {}); c.res.end(); r.peers.delete(b.kick); peersOut(r); } return json(res, 200, { ok: true });
+      }
       const to = r.peers.get(b.to), d = b.data || {}; if (!to || to.kind === me.kind) return json(res, 404, { error: 'peer' });
       send(to.res, 'rtc', { from: b.from, data: { offer: str(d.offer, 60000) || undefined, answer: str(d.answer, 60000) || undefined, sid: str(d.sid, 20) } }); return json(res, 200, { ok: true });
     }
     if (req.method !== 'GET') return json(res, 405, { error: 'method' });
     const q = url.searchParams, id = q.get('peer') || '', kind = q.get('kind') === 'cam' ? 'cam' : 'eye'; if (!ID.test(id)) return json(res, 400, { error: 'peer' });
+    if (kind === 'cam' && r.kicked.has(id)) { if (q.get('fresh') !== '1') return json(res, 410, { error: 'kicked' }); r.kicked.delete(id); }
     const old = r.peers.get(id); if (!old && [...r.peers.values()].filter(x => x.kind === kind).length >= MAX_PEERS) return json(res, 503, { error: 'full' });
     let n = r.camNo.get(id) || Math.min(MAX_PEERS, int(+q.get('n'))); // 서버가 재시작돼도 쓰던 번호를 그대로 쓴다
     if (kind === 'cam') { const used = new Set([...r.peers].filter(([i, x]) => i !== id && x.kind === 'cam').map(([, x]) => x.n)); if (!n || used.has(n)) { n = 1; while (used.has(n)) n++; } if (r.camNo.size > 200) r.camNo.clear(); r.camNo.set(id, n); }

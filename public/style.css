@@ -563,3 +563,6 @@ html.laid body:has(.view:not(.screen)) #toast{top:50%;bottom:auto;left:calc(100v
 }
 @media(min-width:1200px) and (min-height:560px) and (max-height:700px){.bgs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(min-width:700px) and (max-width:1000px){.bgs .peek img:nth-child(n+3){display:none}}
+/* 카메라 칸의 끊기 버튼 */
+.tilebox{position:relative;flex:none;display:flex}.tilex{position:absolute;right:3px;top:3px;z-index:1;min-width:32px;width:auto;min-height:32px;height:32px;padding:0 6px;border:0;border-radius:6px;background:#000b;color:#fff;font-size:20px;line-height:1;font-weight:700}.tilex.sure{background:#e5122d;font-size:15px;padding:0 10px}
+@media(hover:hover){.tilex:hover{background:#e5122d}}

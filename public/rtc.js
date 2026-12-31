@@ -32,10 +32,10 @@
   }
 
   /* 받는 쪽: 자막 화면(작은 미리보기)과 회중 화면(원본 화질) */
-  const got = new Map(), flips = new Map(); let list = [], eyeLine = null; // flips: 휴대폰이 잠깐 끊겨도 반전 상태를 기억한다
+  const got = new Map(), flips = new Map(); let list = [], eyeLine = null, myId = ''; // flips: 휴대폰이 잠깐 끊겨도 반전 상태를 기억한다
   const mirror = v => { v.style.transform = flips.get(v.dataset.peer) ? 'scaleX(-1)' : ''; return v; };
   function eye(code, key, low) {
-    if (eyeLine) return; const me = rid();
+    if (eyeLine) return; const me = myId = rid();
     eyeLine = line(code, key, () => ({ peer: me, kind: 'eye', low: low ? 1 : 0 }), {
       peers: d => { list = d.cams; for (const c of list) flips.set(c.id, !!c.flip); for (const v of document.querySelectorAll('video[data-peer]')) mirror(v); changed(); },
       rtc: async ({ from, data }) => {
@@ -61,10 +61,15 @@
   // 서버와 끊겨도 영상이 이어지고 있으면 목록에 남긴다
   const cams = () => { const seen = new Set(list.map(c => c.id)); return [...list, ...[...got.keys()].filter(id => !seen.has(id) && alive(id)).map(id => ({ id, n: 0, name: '' }))].map(c => ({ ...c, live: !!alive(c.id) })); };
 
+  async function kick(id) {
+    const r = await eyeLine?.post({ from: myId, kick: id }); if (!r?.ok) return false;
+    list = list.filter(c => c.id !== id); const o = got.get(id); got.delete(id); o?.pc.close(); changed(); return true;
+  }
+
   /* 보내는 쪽: 휴대폰 */
   function sender(code, key, id, name, on, still) {
     const out = new Map(); let track = null, eyes = [], ln, no = +(sessionStorage.getItem('praise.camno.' + id) || 0);
-    let air = false, stat = null;
+    let air = false, stat = null, fresh = true; // fresh: 사람이 직접 켠 첫 연결
     // 방송 중인 카메라에 와이파이를 몰아주고, 나머지는 줄인다. 해상도는 지키고 필요하면 프레임을 줄인다
     const plan = low => { const h = track?.getSettings().height || 1080, w = track?.getSettings().width || 1920, side = Math.min(h, w); return low ? (air ? { scaleResolutionDownBy: Math.max(1, side / 720), maxBitrate: 2e6, maxFramerate: 30 } : { scaleResolutionDownBy: Math.max(1, side / 270), maxBitrate: 5e5, maxFramerate: 15 }) : { scaleResolutionDownBy: 1, maxBitrate: air ? 12e6 : 3e6, maxFramerate: 30 }; };
     async function tune(o) { try { const p = o.tx.getParameters(); if (!p.encodings?.length) return; Object.assign(p.encodings[0], plan(o.low)); p.degradationPreference = 'maintain-resolution'; await o.tx.setParameters(p); } catch { try { const p = o.tx.getParameters(); Object.assign(p.encodings[0], plan(o.low)); await o.tx.setParameters(p); } catch {} } }
@@ -84,13 +89,13 @@
       await pc.setLocalDescription(await pc.createOffer()); await gathered(pc); if (out.get(e.id) === o) ln.post({ from: id, to: e.id, data: { offer: pc.localDescription.sdp, sid } });
     }
     const dial = () => { for (const e of eyes) call(e).catch(() => {}); };
-    ln = line(code, key, () => ({ peer: id, kind: 'cam', name: name(), n: no, still: still ? 1 : 0, flip: on.flip?.() ? 1 : 0 }), {
-      up: () => on.line(true), down: () => on.line(false), fail: s => on.fail(s),
+    ln = line(code, key, () => ({ peer: id, kind: 'cam', name: name(), n: no, still: still ? 1 : 0, flip: on.flip?.() ? 1 : 0, fresh: fresh ? 1 : 0 }), {
+      up: () => { fresh = false; on.line(true); }, down: () => on.line(false), fail: s => s === 410 ? on.kick?.() : on.fail(s), kick: () => on.kick?.(),
       peers: d => { eyes = d.eyes; const mine = d.cams.find(c => c.id === id); if (mine) { no = mine.n; try { sessionStorage.setItem('praise.camno.' + id, no); } catch {} } on.me(mine, d.air === 'p:' + id); if (air !== (d.air === 'p:' + id)) { air = !air; tuneAll(); } dial(); tell(); },
       rtc: ({ from, data }) => { const o = out.get(from); if (o && data?.answer && data.sid === o.sid && o.pc.signalingState === 'have-local-offer') o.pc.setRemoteDescription({ type: 'answer', sdp: data.answer }).catch(() => {}); }
     });
     addEventListener('pagehide', () => { for (const o of out.values()) o.pc.close(); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
     return { use(t) { track = t; for (const o of out.values()) o.tx.replaceTrack(t).then(() => tune(o)).catch(() => {}); dial(); }, rename: () => ln.post({ from: id, name: name() }), flip: () => ln.post({ from: id, flip: !!on.flip?.() }), stop() { track = null; clearInterval(meter); ln.close(); for (const o of out.values()) o.pc.close(); out.clear(); } };
   }
-  window.RTC = { eye, cams, mirror, sender, rid, get on() { return !!eyeLine; }, stream: id => alive(id)?.stream || null, can: !!window.RTCPeerConnection };
+  window.RTC = { eye, cams, mirror, kick, sender, rid, get on() { return !!eyeLine; }, stream: id => alive(id)?.stream || null, can: !!window.RTCPeerConnection };
 })();
