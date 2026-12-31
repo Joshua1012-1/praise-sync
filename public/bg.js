@@ -310,7 +310,7 @@
     function build(cut) {
       const olds = [...el.querySelectorAll('.pic')]; node = null; let video = false; const ms = window.BG.ms; // 서서히 바뀌는 시간. 기기의 동작 줄이기 설정과 상관없이 쓴다
       if (id === 'cam') { if (useCam) { node = document.createElement('video'); node.dataset.cam = 1; video = true; } }
-      else if (isPeer(id)) { node = document.createElement('video'); video = true; }
+      else if (isPeer(id)) { node = document.createElement('video'); node.dataset.peer = id.slice(2); window.RTC?.mirror(node); video = true; }
       else if (isImg(id)) { node = document.createElement('img'); node.alt = ''; node.onerror = () => { node && (node.style.visibility = 'hidden'); }; node.src = urlOf(id); } else if (P[id]) node = document.createElement('canvas');
       if (!node) { if (cut || !olds.length) { olds.forEach(drop); el.hidden = true; return; } const off = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: 'forwards' }); setTimeout(() => { olds.forEach(drop); if (!id) el.hidden = true; off.cancel(); }, ms); return; }
       const me = node; let shown = false; me.className = 'pic';

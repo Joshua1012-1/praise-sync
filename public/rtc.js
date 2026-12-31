@@ -32,11 +32,12 @@
   }
 
   /* 받는 쪽: 자막 화면(작은 미리보기)과 회중 화면(원본 화질) */
-  const got = new Map(); let list = [], eyeLine = null;
+  const got = new Map(), flips = new Map(); let list = [], eyeLine = null; // flips: 휴대폰이 잠깐 끊겨도 반전 상태를 기억한다
+  const mirror = v => { v.style.transform = flips.get(v.dataset.peer) ? 'scaleX(-1)' : ''; return v; };
   function eye(code, key, low) {
     if (eyeLine) return; const me = rid();
     eyeLine = line(code, key, () => ({ peer: me, kind: 'eye', low: low ? 1 : 0 }), {
-      peers: d => { list = d.cams; changed(); },
+      peers: d => { list = d.cams; for (const c of list) flips.set(c.id, !!c.flip); for (const v of document.querySelectorAll('video[data-peer]')) mirror(v); changed(); },
       rtc: async ({ from, data }) => {
         if (!data?.offer) return; const pc = new RTCPeerConnection(ICE); let stream = null;
         pc.addEventListener('track', e => { stream = e.streams[0] || new MediaStream([e.track]); try { e.receiver.jitterBufferTarget = 0; e.receiver.playoutDelayHint = 0; /* 쌓아 두지 않고 받는 대로 보여 준다 */ } catch {} });
@@ -83,13 +84,13 @@
       await pc.setLocalDescription(await pc.createOffer()); await gathered(pc); if (out.get(e.id) === o) ln.post({ from: id, to: e.id, data: { offer: pc.localDescription.sdp, sid } });
     }
     const dial = () => { for (const e of eyes) call(e).catch(() => {}); };
-    ln = line(code, key, () => ({ peer: id, kind: 'cam', name: name(), n: no, still: still ? 1 : 0 }), {
+    ln = line(code, key, () => ({ peer: id, kind: 'cam', name: name(), n: no, still: still ? 1 : 0, flip: on.flip?.() ? 1 : 0 }), {
       up: () => on.line(true), down: () => on.line(false), fail: s => on.fail(s),
       peers: d => { eyes = d.eyes; const mine = d.cams.find(c => c.id === id); if (mine) { no = mine.n; try { sessionStorage.setItem('praise.camno.' + id, no); } catch {} } on.me(mine, d.air === 'p:' + id); if (air !== (d.air === 'p:' + id)) { air = !air; tuneAll(); } dial(); tell(); },
       rtc: ({ from, data }) => { const o = out.get(from); if (o && data?.answer && data.sid === o.sid && o.pc.signalingState === 'have-local-offer') o.pc.setRemoteDescription({ type: 'answer', sdp: data.answer }).catch(() => {}); }
     });
     addEventListener('pagehide', () => { for (const o of out.values()) o.pc.close(); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-    return { use(t) { track = t; for (const o of out.values()) o.tx.replaceTrack(t).then(() => tune(o)).catch(() => {}); dial(); }, rename: () => ln.post({ from: id, name: name() }), stop() { track = null; clearInterval(meter); ln.close(); for (const o of out.values()) o.pc.close(); out.clear(); } };
+    return { use(t) { track = t; for (const o of out.values()) o.tx.replaceTrack(t).then(() => tune(o)).catch(() => {}); dial(); }, rename: () => ln.post({ from: id, name: name() }), flip: () => ln.post({ from: id, flip: !!on.flip?.() }), stop() { track = null; clearInterval(meter); ln.close(); for (const o of out.values()) o.pc.close(); out.clear(); } };
   }
-  window.RTC = { eye, cams, sender, rid, get on() { return !!eyeLine; }, stream: id => alive(id)?.stream || null, can: !!window.RTCPeerConnection };
+  window.RTC = { eye, cams, mirror, sender, rid, get on() { return !!eyeLine; }, stream: id => alive(id)?.stream || null, can: !!window.RTCPeerConnection };
 })();
