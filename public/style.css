@@ -544,3 +544,22 @@ html.laid body:has(.view:not(.screen)) #toast{top:50%;bottom:auto;left:calc(100v
 .part.next{border-style:dashed}.part.next .pg{background:var(--paper);color:var(--ink);border:1px solid var(--line)}
 .flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.flow .from{width:auto;min-height:36px;margin:0;padding:0 8px}
 @media(max-width:699px){.part.titled .set.one{flex-wrap:wrap}.titled .pg{flex:1 1 100%}.titled .from,.titled .tgl{flex:1 1 0;max-width:none}}
+/* 꾸미기: 너비 제한 없이 화면을 가득 쓴다. 미리보기는 남는 높이만큼 커지고, 큰 화면에서는 글자와 버튼도 함께 커진다 */
+.checks{display:grid}
+@media(min-width:700px) and (min-height:560px){
+ .wrap:has(>.bgs){padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right))}
+ .bgs{grid-template-columns:clamp(36%,calc((100dvh - var(--top) - var(--sig) - 300px)*16/9),52%) minmax(0,1fr);gap:22px}
+ .bgs .side{container-type:inline-size}
+ @container(min-width:600px){.bgs .side .dials{grid-template-columns:repeat(4,minmax(0,1fr))}.bgs .side .dials:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}.bgs .side .dials:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.bgs .side .checks{display:flex;flex-wrap:wrap;gap:0 26px}.bgs .side .backs{grid-auto-flow:column;grid-auto-columns:1fr}}
+}
+@media(min-width:1200px) and (min-height:560px){
+ .bgs .bgg{grid-template-columns:repeat(auto-fill,minmax(clamp(118px,9.4vw,230px),1fr))!important}.bgs .fonts{grid-template-columns:repeat(auto-fill,minmax(clamp(140px,10.5vw,240px),1fr))}.bgs .themes{grid-template-columns:repeat(auto-fill,minmax(clamp(130px,9.4vw,220px),1fr))}
+ .bgs .peek img{width:clamp(52px,4.6vw,104px)}
+}
+@media(min-width:1500px) and (min-height:860px){
+ .bgs{grid-template-columns:clamp(36%,calc((100dvh - var(--top) - var(--sig) - 370px)*16/9),52%) minmax(0,1fr)}
+ .bgs .side{gap:14px}.bgs .side .seg button,.bgs .side .backs button{min-height:54px;font-size:18px}.bgs .side label,.bgs .side .dials label,.bgs .side .texts label,.bgs .side .chk{font-size:17px}.bgs .side select{min-height:54px;font-size:18px}.bgs .side .dials input[type=range]{min-height:42px}.bgs .side .texts textarea{height:72px;font-size:18px}.bgs .side .spots{grid-template-columns:repeat(3,58px)}.bgs .side .spots button{height:38px;min-height:38px}.bgs .side .mute{font-size:15px}
+ .bgs>.fields h3{font-size:21px}.bgs .bgc span{padding:8px 11px;font-size:16px}.bgs .bgc.add{font-size:16px}.bgs .bggroup summary{min-height:72px;padding-inline:16px}.bgs .bggroup summary b{font-size:20px}.bgs .bggroup summary small{font-size:16px}.bgs .fonts button{min-height:112px}.bgs .fonts span{font-size:33px}.bgs .fonts small,.bgs .themes button,.bgs>.fields .mute{font-size:16px}.bgs .inks button,.bgs .inks label,.bgs>.fields .seg button{font-size:17px;min-height:52px}
+}
+@media(min-width:1200px) and (min-height:560px) and (max-height:700px){.bgs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(min-width:700px) and (max-width:1000px){.bgs .peek img:nth-child(n+3){display:none}}
